@@ -1,177 +1,177 @@
-# Surge 6 (iOS) · 海外用户回国访问配置
+# Surge 6 (iOS) | Overseas access to mainland China services
 
-与 Stash 版同场景：**人在海外，需要访问中国内地普通服务**，其余流量保持本地直连。
+Same scenario as the Stash config: **you are outside mainland China and need ordinary mainland services**; everything else stays direct.
 
-- **不含国内流媒体**：爱奇艺、腾讯视频、B站、网易云等需专门解锁节点。
-- **DNS 策略**：真实 IP 分流，兼容性优先。
+- **No domestic streaming**: iQiyi, Tencent Video, Bilibili, NetEase Cloud Music etc. need a dedicated unlock node.
+- **DNS strategy**: real-IP split routing, compatibility first.
 
-## 文件清单
+## Files
 
-| 文件 | 作用 |
+| File | Purpose |
 |---|---|
-| `surge.conf` | 完整 Surge 配置，可直接导入 |
-| `README.md` | 本文档 |
+| `surge.conf` | Complete Surge config, import directly |
+| `README.md` | This document |
 
-## 一、Surge 与 Stash 的关键差异
+## 1. Surge vs Stash: the differences that matter
 
-如果你之前看过 Stash 版，这几点必须注意，**两套配置不能互转**：
+If you have seen the Stash config, these points matter. **The two configs cannot be converted into each other**:
 
-| 维度 | Stash | Surge 6 |
+| Dimension | Stash | Surge 6 |
 |---|---|---|
-| 格式 | YAML | INI 风格分段（`[General]` 等） |
-| 规则集 | `rule-providers` + `RULE-SET` | `DOMAIN-SET` / `RULE-SET` 直接写 URL |
-| 策略组 | `proxy-groups` 数组 | `[Proxy Group]` 每行一组 |
-| 节点筛选 | `filter` / `exclude-filter` | `policy-regex-filter`（仅一个参数） |
-| 按域名指定 DNS | `nameserver-policy` | `[Host]` 段 `DOMAIN-SET:... = server:...` |
-| 真实 IP | `fake-ip-filter` | `always-real-ip` + `[Host]` 映射 |
-| 日志级别 | 配置内 `log-level` | **6.1.0+ 已移除，改为 App 内设置** |
-| IP 归属判断 | `GEOIP`（需 GeoIP 库） | `GEOIP` 可选；本配置改用 `cncidr` 规则集 |
+| Format | YAML | INI-style sections (`[General]` etc.) |
+| Rule sets | `rule-providers` + `RULE-SET` | `DOMAIN-SET` / `RULE-SET` with URLs inline |
+| Policy groups | `proxy-groups` array | `[Proxy Group]`, one group per line |
+| Node filter | `filter` / `exclude-filter` | `policy-regex-filter` (single parameter) |
+| Per-domain DNS | `nameserver-policy` | `[Host]` section `DOMAIN-SET:... = server:...` |
+| Real IP | `fake-ip-filter` | `always-real-ip` + `[Host]` mapping |
+| Log level | `log-level` in config | **Removed in 6.1.0+, set in the app** |
+| IP attribution | `GEOIP` (needs GeoIP DB) | `GEOIP` optional; this config uses the `cncidr` rule set |
 
-## 二、结构说明
+## 2. Structure
 
-### 五层出口
+### Five egress layers
 
-| 出口 | 承载流量 |
+| Egress | Traffic |
 |---|---|
-| `DIRECT` | 局域网、苹果系统服务、苹果推送 |
-| `🌍 海外` | Google、YouTube、Telegram、GitHub、OpenAI（HK/JP/SG/TW 节点） |
-| `🇺🇸 美国` | `GEOIP,US` 命中的美国 IP（需 OpenAI / 美区服务时用） |
-| `🇨🇳 回国` | 淘宝、京东、12306、微信、国内银行 |
-| `🐟 兜底` | 未命中任何规则的流量，默认直连 |
+| `DIRECT` | LAN, Apple system services, Apple push |
+| `Overseas` | Google, YouTube, Telegram, GitHub, OpenAI (HK/JP/SG/TW nodes) |
+| `US` | US IPs matched by `GEOIP,US` (for OpenAI / US-only services) |
+| `CN-Return` | Taobao, JD.com, 12306, WeChat, domestic banks |
+| `Fallback` | Anything unmatched, direct by default |
 
-兜底设为 `DIRECT` 是有意的：人在海外时多数海外站点本地本来就通，全量走代理只会更慢更耗电。
+The fallback is `DIRECT` on purpose: outside mainland China most overseas sites are reachable locally, and forcing everything through a proxy is only slower and more battery-hungry.
 
-### 规则顺序
+### Rule order
 
 ```
-局域网 → 广告拦截 → 苹果系统 → 国内域名 → 国内 IP → 海外代理域名 → 美国 IP(GEOIP,US) → FINAL
+LAN -> ad blocking -> Apple system -> domestic domains -> domestic IPs -> overseas proxy domains -> US IPs (GEOIP,US) -> FINAL
 ```
 
-`DOMAIN-SET` 放在 IP 段之前，是因为域名规则命中时不需要 DNS 解析，速度更快；只有域名没命中才由 `cncidr` 的 IP 段兜底。
+`DOMAIN-SET` comes before IP ranges because a domain match needs no DNS lookup and is faster; only unmatched domains fall through to the `cncidr` IP ranges.
 
-## 三、关于 GEOIP
+## 3. About GEOIP
 
-Surge 的 `GEOIP` 规则依赖 MaxMind GeoLite2 数据库，**该数据库随 App 打包，但会定期联网更新**（默认从 `nssurge.com` 拉 3.25MB 的 `.tar.gz`）。
+Surge's `GEOIP` rule depends on the MaxMind GeoLite2 database, **bundled with the app and updated over the network periodically** (by default it pulls a 3.25 MB `.tar.gz` from `nssurge.com`).
 
-本配置的现状是：**回国方向不用 `GEOIP`（用 `cncidr` 规则集），美国方向用了 `GEOIP,US`**。两者可以混用，因为 `GEOIP` 用的库本来就随 App 自带，不配 `geoip-maxmind-url` 也能工作，只是版本会停在 App 内置的那一版。
+Current state: **the China-bound direction does not use `GEOIP` (it uses the `cncidr` rule set); the US direction uses `GEOIP,US`**. They can coexist, because the `GEOIP` DB ships with the app and works without `geoip-maxmind-url` - it just stays at the bundled version.
 
-### 回国方向：GEOIP,CN 确实不如 cncidr 准
+### China-bound: `GEOIP,CN` really is less accurate than `cncidr`
 
-这一点有实测数据支撑，不是口味问题。
+This is backed by measurements, not a matter of taste.
 
-**测试方法**：解析国内常用站点，取真实出口 IP，再用 Surge 默认源那份 GeoLite2 库（构建于 2026-12-11，与 GitHub 镜像 `P3TERX/GeoLite.mmdb` 的 MD5 完全一致）查归属。
+**Method**: resolve common domestic sites, take the real egress IP, and look it up in the GeoLite2 DB used by Surge by default (built 2026-12-11, MD5 identical to the GitHub mirror `P3TERX/GeoLite.mmdb`).
 
-| 站点 | 真实 IP | GeoIP 判定 | 记录字段 |
+| Site | Real IP | GeoIP verdict | Record field |
 |---|---|---|---|
-| `www.taobao.com` | `163.181.88.244` | **MY（马来西亚）** | registered = US |
-| `www.icbc.com.cn` | `202.179.117.126` | **MY（马来西亚）** | registered = MY |
-| `www.qq.com` | `43.169.32.67` | **SG（新加坡）** | registered = SG |
-| `www.zhihu.com` | `43.159.108.169` | **SG（新加坡）** | registered = SG |
+| `www.taobao.com` | `163.181.88.244` | **MY (Malaysia)** | registered = US |
+| `www.icbc.com.cn` | `202.179.117.126` | **MY (Malaysia)** | registered = MY |
+| `www.qq.com` | `43.169.32.67` | **SG (Singapore)** | registered = SG |
+| `www.zhihu.com` | `43.159.108.169` | **SG (Singapore)** | registered = SG |
 | `weixin.qq.com` | `124.156.190.237` | **HK** | registered = SG |
-| `www.jd.com` | `115.231.223.3` | CN | — |
-| `www.baidu.com` | `110.242.69.21` | CN | — |
+| `www.jd.com` | `115.231.223.3` | CN | - |
+| `www.baidu.com` | `110.242.69.21` | CN | - |
 
-**问题根源**：淘宝、工行这些站点的 IP 实际是阿里云/腾讯云在国内的 BGP 段，但 MaxMind 按**注册地**而非路由归属判定，大批国内云段被标成了境外。用 `GEOIP,CN` 的话，它们不会命中回国规则，会掉进「海外」组或兜底直连——国内服务直接走错出口。
+**Root cause**: the IPs of Taobao, ICBC and the like are actually China BGP blocks of Alibaba Cloud / Tencent Cloud, but MaxMind decides by **registration country** rather than routing, and a large batch of domestic cloud blocks is marked as foreign. With `GEOIP,CN` they miss the China-bound rule and fall into "Overseas" or the direct fallback - domestic services leave through the wrong exit.
 
-**cncidr 为什么更准**：它由社区按路由宣告（BGP）维护，云厂商的国内段收录更完整。同一批 IP 用 `cncidr` 判定，`www.qq.com` 的 `43.169.32.67` 就落在 `43.168.0.0/14` 内，正确命中。
+**Why cncidr is more accurate**: it is maintained by the community from routing announcements (BGP), and covers cloud providers' China blocks much more completely. For the same IPs, `cncidr` correctly matches `www.qq.com`'s `43.169.32.67` inside `43.168.0.0/14`.
 
-抽样量化（每库随机取约 5000 个地址，与 GeoIP 对比）：
+Quantified sampling (~5000 random addresses per DB, compared with GeoIP):
 
-| 库 | 段数 | 抽样中 GeoIP 判 CN 的比例 |
+| DB | Ranges | GeoIP says CN |
 |---|---|---|
 | Loyalsoldier `surge-rules/cncidr.txt` | 5431 | **98.06%** |
 | 17mon `china_ip_list` | 7456 | 96.22% |
 
-反过来也验证过：**GeoIP 判为 CN 的 IP，`cncidr` 覆盖 304/304 = 100%**。也就是说 `cncidr` 的口径比 GeoIP 更宽，只会"多送回国"，不会"漏掉回国"。对回国场景，多送一次回国远好于漏到海外出口。
+The reverse was checked too: **of IPs GeoIP calls CN, `cncidr` covers 304/304 = 100%**. So `cncidr` is wider than GeoIP: it only "sends home more often", never "misses a home-bound IP". For the China-bound scenario, one extra trip home is far better than leaking to an overseas exit.
 
-顺带一提，两份 CN 库差异不小（交集仅 1657 段），`Loyalsoldier` 版与 GeoIP 的一致性反而更好，所以配置里用它。
+Worth noting: the two CN lists differ a lot (only 1657 shared ranges), and `Loyalsoldier`'s version agrees with GeoIP better, so the config uses it.
 
-**替代方案**：`cncidr` 规则集作为纯文本随配置一起更新，不依赖任何本地数据库。
+**Alternative**: the `cncidr` rule set is plain text updated with the config, with no local database dependency.
 
-实测对比（用同一份 GeoIP 库逐条校验）：
+Cross-check (each entry validated against the same GeoIP DB):
 
-| 检查项 | 结果 |
+| Check | Result |
 |---|---|
-| GeoIP 判为 CN 的 IP，`cncidr` 是否覆盖 | **304/304，100%** |
-| `cncidr` 段内随机 3000 个 IP，GeoIP 判为非 CN | 1.53%（多为 `114.112.x.x` 这类 GeoIP 标成 HK 的跨境段） |
+| IPs GeoIP calls CN, covered by `cncidr` | **304/304, 100%** |
+| Random 3000 IPs inside `cncidr` ranges, GeoIP says not CN | 1.53% (mostly `114.112.x.x`-style cross-border ranges GeoIP marks as HK) |
 
-也就是说，**`cncidr` 的覆盖面不小于 GeoIP，只是口径更"宽"**——少数被 MaxMind 划给 HK/VN 的 IP，`cncidr` 仍会送去回国。对回国场景这反而更安全：宁可多走一次回国，也不要让国内服务漏到海外出口。
+In other words, **`cncidr` is no narrower than GeoIP, just wider** - a few IPs MaxMind assigns to HK/VN still go China-bound here. For this scenario that is safer: one extra trip home is better than a domestic service leaking to an overseas exit.
 
-**不设数据库的收益**：
+**What dropping the DB buys**:
 
-- 省 3.25MB 本地存储 + 常驻内存
-- 不会出现"首次启用卡在下载 GeoIP"的问题（国内网络下尤其明显）
-- 规则行为完全可预期，不随 MaxMind 的库版本漂移
+- Saves 3.25 MB of local storage and persistent memory
+- Avoids "first launch stuck downloading GeoIP" (especially on mainland networks)
+- Rule behaviour is fully predictable, does not drift with MaxMind DB versions
 
-**代价与应对**：
+**Trade-offs and responses**:
 
-- `GEOIP,CN` 是单条规则匹配，`cncidr` 是 5431 条前缀匹配。Surge 内部用前缀树索引，开销可忽略；但要注意 iOS 6.0+ 对配置内规则数超 5000 有内存提示——`cncidr` 走的是远程 `RULE-SET`，不计入该阈值。
-- 国内 IP 段变更时，`cncidr` 依赖规则集作者的更新频率（通常每日）。`interval=86400` 已由 `#!MANAGED-CONFIG` 控制，够用。
-- 若你确实想用 `GEOIP`，把配置第 102 行取消注释即可，两者可以并存（`GEOIP` 放在 `cncidr` 之后，只做补充）。
+- `GEOIP,CN` is a single rule; `cncidr` is 5431 prefix matches. Surge indexes them with a trie internally, so the cost is negligible; note that iOS 6.0+ warns about memory when a config exceeds 5000 inline rules - `cncidr` is a remote `RULE-SET` and does not count toward that limit.
+- When China IP ranges change, `cncidr` depends on the rule-set author's update frequency (usually daily). `interval=86400` is controlled by `#!MANAGED-CONFIG`, which is enough.
+- If you really want `GEOIP`, uncomment line 102 of the config; the two can coexist (`GEOIP` goes after `cncidr` and only adds coverage).
 
-### 美国方向：`GEOIP,US` 的实际行为
+### US direction: how `GEOIP,US` actually behaves
 
-配置里新增了：
+The config adds:
 
 ```ini
-GEOIP,US,🇺🇸 美国,no-resolve
+GEOIP,US,US,no-resolve
 ```
 
-**位置在第 7 段，也就是「国内域名」「国内 IP」之后、`FINAL` 之前。** 顺序不能调。上一节已经验证了 GeoIP 的归属误差：把国内云 IP 标成 MY/SG/HK 是常态，标成 US 的也不少。`GEOIP,US` 若放在前面，这些被误标的国内 IP 会被抢到美国出口，国内服务直接不通。放在 `cncidr` 之后，它们已被第 5 段拦住，`GEOIP,US` 只处理剩下的。
+**It sits in section 7: after "domestic domains" and "domestic IPs", before `FINAL`.** The order cannot be changed. The previous section already showed GeoIP attribution errors: domestic cloud IPs are routinely marked MY/SG/HK, and plenty are marked US. Put `GEOIP,US` earlier and those mislabelled domestic IPs get grabbed by the US exit and domestic services break. After `cncidr` they are already stopped at section 5, and `GEOIP,US` only handles the rest.
 
-**如果你追求准确性**，更彻底的做法是把 `GEOIP,US` 换成美国 IP 段规则集（`ipdeny.com/ipblocks/data/aggregated/us-aggregated.zone`，29721 段），并在本地转成 `IP-CIDR` 列表。已实测该清单覆盖 Google、Microsoft、X、Fastly、Akamai、AWS 的美国段，与 `cncidr` 零重叠。代价是多一份 29MB 级的远程文件，iOS 上加载偏重，所以默认没启用。
+**If you want more accuracy**, the thorough option is to replace `GEOIP,US` with a US IP range rule set (`ipdeny.com/ipblocks/data/aggregated/us-aggregated.zone`, 29721 ranges) converted locally into an `IP-CIDR` list. It was verified to cover the US ranges of Google, Microsoft, X, Fastly, Akamai and AWS, with zero overlap with `cncidr`. The cost is a ~29 MB remote file that is heavy to load on iOS, which is why it is off by default.
 
-#### 关键点一：`no-resolve` 会让纯域名请求跳过这条规则
+#### Point 1: `no-resolve` makes bare domain requests skip this rule
 
-这是 `GEOIP` 最容易被误解的地方。加了 `no-resolve` 后，规则**只对已经拿到 IP 的请求生效**：
+This is the most misunderstood part of `GEOIP`. With `no-resolve`, the rule **only applies to requests that already have an IP**:
 
-| 请求类型 | 是否命中 `GEOIP,US` |
+| Request type | Matches `GEOIP,US`? |
 |---|---|
-| 直接连 IP 字面量（如 `https://1.2.3.4`） | ✅ 命中 |
-| 域名，且前面已有 IP 规则触发过解析并缓存 | ✅ 命中 |
-| 域名，前面全是域名规则且都没命中 | ❌ 跳过（不触发解析） |
-| 域名，但 `FINAL` 兜底 | ❌ 不经过 |
+| Direct connection to an IP literal (e.g. `https://1.2.3.4`) | yes |
+| Domain, after an earlier IP rule resolved and cached it | yes |
+| Domain, after only domain rules that all missed | no (no resolution triggered) |
+| Domain, hitting the `FINAL` fallback | no |
 
-换句话说，**`GEOIP,US` 更适合当"IP 兜底"，不能指望它覆盖所有美国站点**。真正决定美国站点走向的还是 `DOMAIN-SET,proxy.txt` 那一堆域名规则。如果你想要"凡美国 IP 都走美国出口"的强效果，得去掉 `no-resolve`——代价是每个域名请求都会先解析一次，首包变慢，且 DNS 失败时请求直接报错。
+In other words, **`GEOIP,US` is an "IP backstop", not a guarantee for all US sites**. What actually decides US sites is the `DOMAIN-SET,proxy.txt` domain rules. If you want "any US IP goes to the US exit", remove `no-resolve` - at the cost of resolving every domain first (slower first packet, and requests fail outright when DNS fails).
 
-#### 关键点二：默认库的 US 判定并不完整
+#### Point 2: the default DB's US coverage is incomplete
 
-用 Surge 默认源那份库（构建于 2026-12-11）实测：
+Measured with Surge's default DB (built 2026-12-11):
 
-| IP | 判定 | 说明 |
+| IP | Verdict | Note |
 |---|---|---|
-| `8.8.8.8` | US | 正确 |
-| `13.107.42.14` | US | 微软，正确 |
-| `104.244.42.1` | US | X/Twitter，正确 |
-| `151.101.1.69` | US | Fastly，正确 |
-| `23.215.0.136` | US | Akamai，正确 |
-| **`1.1.1.1`** | **无 country 字段** | Cloudflare，记录里只有 `registered_country: AU` |
+| `8.8.8.8` | US | correct |
+| `13.107.42.14` | US | Microsoft, correct |
+| `104.244.42.1` | US | X/Twitter, correct |
+| `151.101.1.69` | US | Fastly, correct |
+| `23.215.0.136` | US | Akamai, correct |
+| **`1.1.1.1`** | **no country field** | Cloudflare, record only has `registered_country: AU` |
 
-`1.1.1.1` 这种情况不是个例：Cloudflare、Fastly 这类 Anycast 服务的地址，MaxMind 经常给不出 `country`，只给 `registered_country`。而 Surge 的 `GEOIP` 匹配的是 `country`，所以**这些 IP 不会命中 `GEOIP,US`**，会落到 `FINAL` 兜底。
+`1.1.1.1` is not an isolated case: for anycast services like Cloudflare and Fastly, MaxMind often gives no `country`, only `registered_country`. Surge's `GEOIP` matches `country`, so **these IPs never match `GEOIP,US`** and fall to `FINAL`.
 
-对回国场景这没有影响（兜底是直连），但如果你原本期待"美国 IP 全走美国出口"，会有漏网。必要时补一条 `GEOIP,UNKNOWN` 或 `IP-ASN,13335,🇺🇸 美国`（13335 是 Cloudflare 的 ASN）。
+For the China-bound scenario this does not matter (the fallback is direct), but if you expected "all US IPs go to the US exit", there are gaps. Add `GEOIP,UNKNOWN` or `IP-ASN,13335,US` (13335 is Cloudflare's ASN) if needed.
 
-#### 关键点三：US 节点命名必须区分开
+#### Point 3: US node names must be distinct
 
-加了 `🇺🇸 美国` 组后，`🌍 海外` 组的正则里去掉了 `US`，否则同一个节点会同时进两个组。现在的分工：
+With the `US` group added, the `Overseas` group regex no longer includes `US`, otherwise the same node would land in both groups. Current split:
 
-| 组 | 筛选关键词 | 命名示例 |
+| Group | Filter keywords | Name example |
 |---|---|---|
-| `🇨🇳 回国` | `CN-` / `回国` / `国内` | `CN-上海-01` |
-| `🌍 海外` | `OV-` / `海外` / `HK` / `JP` / `SG` / `TW` | `OV-HK-01` |
-| `🇺🇸 美国` | `US-` / `美国` | `US-LA-01` |
+| `CN-Return` | `CN-` / `China` / `Return` | `CN-Shanghai-01` |
+| `Overseas` | `OV-` / `Overseas` / `HK` / `JP` / `SG` / `TW` | `OV-HK-01` |
+| `US` | `US-` / `United States` / `USA` | `US-LA-01` |
 
-已实测验证三组互斥，无交叉命中；`剩余流量`、`套餐到期`、`US-官网` 这类干扰节点均被正确排除。**如果你的美国节点命名是 `OV-US-01` 这种，它会被 `OV-` 抓进海外组**，需要改名或调整正则。
+Verified mutually exclusive, no cross-matches; distractor nodes like "Remaining traffic", "Expires on", "US-website" are correctly excluded. **If your US nodes are named `OV-US-01`, they get grabbed by `Overseas`** - rename or adjust the regex.
 
-**如果坚持要用 GEOIP 数据库**，注意两点：
+**If you insist on the GEOIP DB**, note:
 
-- `geoip-maxmind-url` 默认指向 `https://nssurge.com/resource/geoip-database.tar.gz`，可直接下载（已实测 200，2.28MB 压缩包 / 3.25MB 解压后）。也可换成 GitHub 镜像 `https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download/GeoLite2-Country.mmdb`。
-- MaxMind 官方源 `download.maxmind.com` **需要 license key**，直连返回 401，不要写进配置。
-- 想彻底关掉自动更新：`disable-geoip-db-auto-update = true`。但既然不用 `GEOIP` 规则，关不关都无影响。
+- `geoip-maxmind-url` defaults to `https://nssurge.com/resource/geoip-database.tar.gz` and is directly downloadable (verified 200, 2.28 MB archive / 3.25 MB extracted). A GitHub mirror also works: `https://raw.githubusercontent.com/P3TERX/GeoLite.mmdb/download/GeoLite2-Country.mmdb`.
+- MaxMind's official source `download.maxmind.com` **needs a license key** and returns 401 without one - do not put it in the config.
+- To turn off auto-update: `disable-geoip-db-auto-update = true`. Moot anyway since no `GEOIP` rule uses it by default.
 
-## 四、DNS 设计
+## 4. DNS design
 
-当前主 DNS 是 **ControlD 的 Hagezi Pro 过滤版**（`https://freedns.controld.com/x-hagezi-pro`），国内域名由 `[Host]` 段单独指派给阿里 DoH。
+Primary DNS is **ControlD's Hagezi Pro filtered resolver** (`https://freedns.controld.com/x-hagezi-pro`); domestic domains are assigned to AliDNS DoH separately in the `[Host]` section.
 
 ```ini
 [General]
@@ -182,117 +182,117 @@ DOMAIN-SET:https://.../direct.txt = server:https://dns.alidns.com/dns-query
 *.com.cn = server:https://dns.alidns.com/dns-query
 ```
 
-### 为什么必须做这个拆分
+### Why this split is mandatory
 
-ControlD 是 Anycast，会就近调度。你在东南亚时，DNS 出口落在新加坡 Datacamp。用它解析国内域名，拿到的是境外 CDN 节点。实测对比：
+ControlD is anycast and schedules by proximity. In Southeast Asia the DNS exit lands in Singapore (Datacamp). Resolving domestic domains through it returns overseas CDN nodes. Measured:
 
-| 域名 | ControlD 返回 | 阿里 DoH 返回 |
+| Domain | ControlD answer | AliDNS DoH answer |
 |---|---|---|
-| `www.taobao.com` | `163.181.81.62`（SG） | `42.101.76.224`（CN） |
-| `www.jd.com` | `138.113.53.41`（SG） | `115.231.223.3`（CN） |
-| `www.bilibili.com` | `164.52.1.59`（SG） | `139.159.241.37`（CN） |
-| `www.qq.com` | `43.169.32.67`（SG） | `14.152.80.169`（CN） |
+| `www.taobao.com` | `163.181.81.62` (SG) | `42.101.76.224` (CN) |
+| `www.jd.com` | `138.113.53.41` (SG) | `115.231.223.3` (CN) |
+| `www.bilibili.com` | `164.52.1.59` (SG) | `139.159.241.37` (CN) |
+| `www.qq.com` | `43.169.32.67` (SG) | `14.152.80.169` (CN) |
 
-全部走 ControlD 的话，淘宝、京东、B站 都会把 CDN 调度到新加坡——视频卡顿、图片慢、支付偶发超时。这就是 `[Host]` 那一行存在的理由。
+With everything on ControlD, Taobao, JD and Bilibili schedule their CDN in Singapore - stuttering video, slow images, occasional payment timeouts. That is the reason the `[Host]` line exists.
 
-### `[Host]` 一举两得
+### `[Host]` does two jobs at once
 
-`[Host]` 的匹配发生在 DNS 解析之前，所以这一行同时完成两件事：把国内域名交给阿里 DoH 解析（拿到国内 CDN），且命中 `[Host]` 的域名天然返回真实 IP（不走 Fake-IP）。
+`[Host]` matching happens before DNS resolution, so the line both hands domestic domains to AliDNS DoH (domestic CDN) and makes them return real IPs (no Fake-IP).
 
-### 语法注意
+### Syntax notes
 
-`[Host]` **不支持 `DOMAIN-SUFFIX`**，只支持通配符 `*` / `?`，且是对整个主机名做字符串匹配。所以补漏要写 `*.com.cn`，不能写 `DOMAIN-SUFFIX,com.cn`。`*.com.cn` 不会误伤 `foo.com.cn.evil.com`，因为整串必须以上述后缀结尾。
+`[Host]` **does not support `DOMAIN-SUFFIX`**; only the wildcards `*` / `?`, matched against the whole hostname. So the gap-filler is `*.com.cn`, not `DOMAIN-SUFFIX,com.cn`. `*.com.cn` does not touch `foo.com.cn.evil.com`, because the whole string must end with that suffix.
 
-`direct.txt` 含 `.cn`，但不含 `.com.cn` 这类二级后缀，`www.icbc.com.cn` 这类站点靠 `*.com.cn` 兜住。
+`direct.txt` contains `.cn` but not second-level suffixes like `.com.cn`; sites such as `www.icbc.com.cn` rely on `*.com.cn`.
 
-### 关于「DNS 泄露」检测
+### About "DNS leak" checks
 
-browserleaks、IPPure 这类工具的判定标准是：DNS resolver 国家是否与 HTTP egress 国家一致。回国配置天然不满足——国内域名必须用国内 DNS，海外域名用海外 DNS，resolver 必然跨多个国家。
+browserleaks, IPPure and similar tools judge whether the DNS resolver country matches the HTTP egress country. A China-bound config inherently fails this: domestic domains must use domestic DNS, overseas domains use overseas DNS, so the resolver necessarily spans countries.
 
-**这种红字不是安全问题**，你的真实 ISP DNS 没被泄漏（都是公网 DoH）。真正该关心的是国内域名有没有解析到国内 CDN，用 `[Host]` 拆开就能保证。
+**This is not a security issue** - your real ISP DNS is not leaked (all are public DoH). What actually matters is whether domestic domains resolve to domestic CDN, and the `[Host]` split guarantees that.
 
-### 广告拦截的两层
+### Two layers of ad blocking
 
-| 层 | 位置 | 作用 |
+| Layer | Location | Purpose |
 |---|---|---|
-| DNS 层 | ControlD Hagezi Pro | 命中返回 `0.0.0.0`，省掉一次连接 |
-| 规则层 | `DOMAIN-SET,reject.txt,REJECT-TINYGIF,pre-matching` | 拦住 DNS 层漏掉的、直连 IP 的广告 |
+| DNS layer | ControlD Hagezi Pro | returns `0.0.0.0` on a hit, saving a connection |
+| Rule layer | `DOMAIN-SET,reject.txt,REJECT-TINYGIF,pre-matching` | catches ads the DNS layer missed and raw-IP ads |
 
-两层叠加略增匹配开销，但 `pre-matching` 在 iOS 上代价很低。只想留一层就删掉规则层那一行。
+Stacking both adds a little matching overhead, but `pre-matching` is cheap on iOS. To keep only one layer, delete the rule-layer line.
 
 ```ini
 [Host]
 DOMAIN-SET:https://.../direct.txt = server:https://dns.alidns.com/dns-query, https://doh.pub/dns-query
 ```
 
-`[Host]` 条目的匹配发生在 DNS 解析之前，所以对国内域名来说，它既指定了解析服务器、又天然返回真实 IP——一举两得，这也是 Surge 下实现「真实 IP 分流」最干净的方式。
+`[Host]` entries match before DNS resolution, so for domestic domains they both specify the resolver and naturally return real IPs - the cleanest way to do "real-IP split routing" on Surge.
 
-`always-real-ip` 里只列了需要单独豁免的域名（苹果推送、局域网、游戏 NAT、微信等）。
+`always-real-ip` lists only the individual exemptions (Apple push, LAN, game NAT, WeChat etc.).
 
-## 五、部署步骤
+## 5. Deployment
 
-1. **填节点**：编辑 `[Proxy]` 段，替换示例节点。
-2. **命名规范**：策略组靠正则筛选。
-   - 回国节点须含 `CN-`、`回国` 或 `国内`
-   - 海外节点须含 `OV-`、`海外`、`HK`、`JP`、`SG`、`TW`
-   - 美国节点须含 `US-` 或 `美国`（`OV-US-01` 这种会被抓进海外组，需改名）
-3. **导入**：Surge → 配置 → 从文件导入。
-4. **验证分流**：打开淘宝，在请求列表确认命中 `🇨🇳 回国`。
-5. **验证 DNS 拆分**：用 `dns.alidns.com` 与 ControlD 分别解析同一个国内域名，看返回 IP 是否不同（不同说明 `[Host]` 生效了）。也可以用 Surge 的 DNS 查询工具直接查 `www.taobao.com`，期望拿到 CN 段。
+1. **Fill in nodes**: edit `[Proxy]` and replace the example nodes.
+2. **Naming rules**: policy groups select by regex.
+   - China-bound nodes must contain `CN-`, `China` or `Return`
+   - Overseas nodes must contain `OV-`, `Overseas`, `HK`, `JP`, `SG`, `TW`
+   - US nodes must contain `US-`, `United States` or `USA` (`OV-US-01` gets grabbed by `Overseas`, rename it)
+3. **Import**: Surge -> Profiles -> Import from file.
+4. **Verify routing**: open Taobao and confirm the request list shows `CN-Return`.
+5. **Verify DNS split**: resolve the same domestic domain with `dns.alidns.com` and ControlD and compare the IPs (different means `[Host]` works). Or use Surge's DNS query tool directly on `www.taobao.com` and expect a CN range.
 
-### 关于正则的写法
+### About the regex
 
-回国组的筛选参数长这样：
+The China-bound group filter looks like this:
 
 ```ini
-policy-regex-filter=^(?!(?i:.*(剩余|流量|到期|官网|过期)))(?i:.*(CN-|回国|国内)).*$
+policy-regex-filter=^(?!(?i:.*(Remaining|Expire|Expires|Traffic|Website)))(?i:.*(CN-|China|Return)).*$
 ```
 
-前半段是负向先行断言，用于排除机场订阅里常见的「剩余流量」「套餐到期」等干扰节点；后半段才是真正的匹配条件。
+The first half is a negative lookahead excluding distractor nodes common in airport subscriptions ("Remaining traffic", "Expires on", "Website"); the second half is the real condition.
 
-**必须写在同一个正则里**：Surge 的同名参数只能声明一次，写两次时后者会覆盖前者，前一个筛选条件会静默失效。
+**Both must be in the same regex**: Surge parameters can only be declared once; a second declaration silently overrides the first and the earlier condition stops working.
 
-## 六、iOS 注意事项
+## 6. iOS notes
 
-| 限制 | 影响 | 应对 |
+| Limit | Impact | Mitigation |
 |---|---|---|
-| `PROCESS-NAME` 仅 Mac 可用 | iOS 无法按 App 分流 | 本配置全部按域名/IP 分流 |
-| 配置文件内规则超过 5000 条会告警 | 内存占用高 | 全部改用 `DOMAIN-SET`，索引紧凑 |
-| 后台易被回收 | 频繁重连耗电 | 用 `[SSID Setting]` 按网络暂停 |
+| `PROCESS-NAME` is macOS only | no per-app routing on iOS | this config routes by domain/IP only |
+| > 5000 inline rules trigger a warning | high memory | everything uses `DOMAIN-SET`, compact indexing |
+| Backgrounded apps get reclaimed | frequent reconnects drain battery | `[SSID Setting]` pauses on certain networks |
 
-配置里所有规则都走 `DOMAIN-SET` / `RULE-SET`，没有直接写在内联规则里，正是为了避开 5000 条的内存告警。
+All rules here go through `DOMAIN-SET` / `RULE-SET`, none are inline, specifically to stay under the 5000-rule memory warning.
 
-## 七、排障
+## 7. Troubleshooting
 
-| 现象 | 可能原因 | 排查 |
+| Symptom | Likely cause | Check |
 |---|---|---|
-| 国内网站打不开 | 回国组为空 | 检查节点命名是否匹配正则 |
-| 策略组里看不到节点 | 正则写错或被覆盖 | 确认 `policy-regex-filter` 只出现一次 |
-| 内容仍提示地区限制 | 节点落地不在大陆 | 换节点；确认 `[Host]` 映射生效 |
-| 淘宝/银行 App 异常 | 拿到 Fake-IP | 确认 `[Host]` 的 `DOMAIN-SET` 行已加载 |
-| 日志级别改不动 | 6.1.0+ 已移除配置项 | 到「更多 → 诊断设置」修改 |
-| 国内站点解析到 SG/HK | `[Host]` 映射未生效或域名不在 direct.txt | 查 Surge DNS 日志；把域名加到 `[Host]` |
-| 检测工具报 DNS 泄露 | resolver 国家与出口不同 | 回国配置的正常现象，见第四节 |
-| 广告仍能打开 | 只留了一层拦截 | 确认 ControlD 与 `reject.txt` 都在 |
+| Domestic sites fail to load | China-bound group is empty | Does the node name match the regex? |
+| No nodes visible in the group | wrong or overridden regex | confirm `policy-regex-filter` appears only once |
+| Region restriction still shown | node exits outside mainland China | switch node; confirm `[Host]` mapping is active |
+| Taobao / bank app misbehaves | got a Fake-IP | confirm the `[Host]` `DOMAIN-SET` line loaded |
+| Cannot change log level | removed in 6.1.0+ | set it in More -> Diagnostics Settings |
+| Domestic sites resolve to SG/HK | `[Host]` mapping inactive or domain missing from direct.txt | check Surge DNS log; add the domain to `[Host]` |
+| Leak checker reports DNS leak | resolver country differs from egress | normal for this config, see section 4 |
+| Ads still show | only one blocking layer left | confirm both ControlD and `reject.txt` are active |
 
-## 八、与 Stash 版的选择建议
+## 8. Choosing between Surge and Stash
 
-| 你的情况 | 建议 |
+| Your situation | Suggestion |
 |---|---|
-| 已在用 Stash，配置稳定 | 继续用 Stash 版 |
-| 需要按 App 分流、脚本改写 | Surge（Mac 上才有 `PROCESS-NAME`） |
-| 追求规则加载速度与内存 | Surge 的 `DOMAIN-SET` 索引更高效 |
-| 需要 tvOS / visionOS | 两者都支持，Stash 有 iCloud 配置同步 |
+| Already on Stash, config stable | keep the Stash config |
+| Need per-app routing, script rewrites | Surge (`PROCESS-NAME` is macOS only) |
+| Rule loading speed and memory | Surge's `DOMAIN-SET` indexing is more efficient |
+| tvOS / visionOS | both support it; Stash has iCloud config sync |
 
-## 九、规则集来源
+## 9. Rule set sources
 
-| 用途 | 资源 |
+| Purpose | Resource |
 |---|---|
-| 国内域名 | `Loyalsoldier/surge-rules` `direct.txt` |
-| 中国 IP 段 | `Loyalsoldier/surge-rules` `cncidr.txt` |
-| 海外代理域名 | `Loyalsoldier/surge-rules` `proxy.txt` |
-| 苹果服务 | `Loyalsoldier/surge-rules` `apple.txt` |
-| 广告拦截 | `Loyalsoldier/surge-rules` `reject.txt` |
-| 局域网 | Surge 内置 `LAN` 规则集 |
+| Domestic domains | `Loyalsoldier/surge-rules` `direct.txt` |
+| China IP ranges | `Loyalsoldier/surge-rules` `cncidr.txt` |
+| Overseas proxy domains | `Loyalsoldier/surge-rules` `proxy.txt` |
+| Apple services | `Loyalsoldier/surge-rules` `apple.txt` |
+| Ad blocking | `Loyalsoldier/surge-rules` `reject.txt` |
+| LAN | Surge built-in `LAN` rule set |
 
-均从 GitHub Raw 拉取，默认 24 小时更新。首次使用需要能访问 `raw.githubusercontent.com`；若网络受限，可把域名换成镜像地址（如 `cdn.jsdelivr.net`）。
+All from GitHub Raw, updated every 24 h by default. First use requires access to `raw.githubusercontent.com`; if blocked, swap the domain for a mirror (e.g. `cdn.jsdelivr.net`).

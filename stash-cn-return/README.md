@@ -1,131 +1,131 @@
-# Stash iOS · 海外用户回国访问配置
+# Stash iOS | Overseas access to mainland China services
 
-面向**人在海外、需要访问中国内地普通服务**的用户。目标是把「该回国的流量送回国内」，其余流量保持本地直连，不牺牲海外日常体验。
+For **users outside mainland China who need ordinary mainland services**. The goal is to route mainland traffic back to China while everything else stays direct, so everyday overseas usage is not sacrificed.
 
-- **不含国内流媒体**：爱奇艺、腾讯视频、优酷、B站、网易云等对 IP 校验严格，需要专门的解锁节点，不在本方案范围内（见文末「扩展」）。
-- **DNS 策略**：真实 IP 分流，兼容性优先。
+- **No domestic streaming**: iQiyi, Tencent Video, Youku, Bilibili, NetEase Cloud Music etc. enforce strict IP checks and need a dedicated unlock node. Out of scope (see "Extension" at the end).
+- **DNS strategy**: real-IP split routing, compatibility first.
 
-## 文件清单
+## Files
 
-| 文件 | 作用 |
+| File | Purpose |
 |---|---|
-| `config.yaml` | 完整配置，可直接导入 Stash |
-| `override-cn-groups.stoverride` | 可选覆写，用于按新命名规则重划策略组，无需重导配置 |
-| `README.md` | 本文档 |
+| `config.yaml` | Complete config, import directly into Stash |
+| `override-cn-groups.stoverride` | Optional override to re-partition policy groups by new naming rules without re-importing |
+| `README.md` | This document |
 
-## 一、整体设计
+## 1. Design overview
 
-### 四层出口
+### Four egress layers
 
-| 出口 | 承载流量 | 说明 |
+| Egress | Traffic | Notes |
 |---|---|---|
-| `DIRECT` | 局域网、苹果推送、苹果服务 | 不经任何代理，最快 |
-| `🌍 海外` | Google、YouTube、Telegram、GitHub、OpenAI 等 | 海外本地网络通常本来就能通，此组主要用于需要固定出口或加速的场景 |
-| `🇨🇳 回国` | 淘宝、京东、12306、微信、国内银行、国内网站 | 核心分组，落地在国内 |
-| `🐟 兜底` | 未命中任何规则的流量 | 默认 `DIRECT` |
+| `DIRECT` | LAN, Apple push, Apple services | No proxy at all, fastest |
+| `Overseas` | Google, YouTube, Telegram, GitHub, OpenAI etc. | Overseas local networks usually reach these already; this group is mainly for fixed egress or acceleration |
+| `CN-Return` | Taobao, JD.com, 12306, WeChat, domestic banks, domestic sites | Core group, exits in mainland China |
+| `Fallback` | Traffic matching no rule | `DIRECT` by default |
 
-> 注意：人在海外时，多数海外站点**本来就能直连**。所以 `🌍 海外` 不是必需项，它主要解决「某些服务在所在国被限制」或「需要特定地区 IP」的情况。这也是为什么兜底设为直连而非代理——这能省电、也更快。
+> Note: outside mainland China most overseas sites **are reachable directly**. So `Overseas` is not essential - it mainly solves "some services are blocked in your country" or "you need a specific region's IP". That is also why the fallback is direct rather than proxy - it saves battery and is faster.
 
-### 规则匹配顺序
+### Rule order
 
 ```
-局域网/私有地址 → 广告拦截 → 苹果服务 → 国内域名 → 国内 IP → 海外代理域名 → 兜底
+LAN/private -> ad blocking -> Apple services -> domestic domains -> domestic IPs -> overseas proxy domains -> fallback
 ```
 
-顺序上的两个关键决策：
+Two key ordering decisions:
 
-1. **私有地址放在最前面**，且带 `no-resolve`，避免内网流量被任何代理规则误抓。
-2. **国内域名先于国内 IP**。域名规则命中时不触发 DNS 解析，比 `GEOIP` 快；只有域名没命中时，才由 IP 段兜底。
+1. **Private addresses come first**, with `no-resolve`, so LAN traffic is never grabbed by a proxy rule.
+2. **Domestic domains before domestic IPs**. A domain rule match triggers no DNS lookup and is faster than `GEOIP`; only when no domain matches do the IP ranges act as backstop.
 
-## 二、DNS 说明（本方案的重点）
+## 2. DNS (the focus of this design)
 
-Stash **默认启用 Fake-IP**，没有「全局关闭」的开关。所谓「真实 IP 分流」，实际是靠 `fake-ip-filter` 把需要真实 IP 的域名排除在外。
+Stash **enables Fake-IP by default** and has no global off switch. "Real-IP split routing" here means `fake-ip-filter` excludes the domains that need real IPs.
 
-本配置的做法：
+What this config does:
 
-- 把 `rule-set:cn-domain` 和 `geosite:cn` 整体加入 `fake-ip-filter` → **所有国内域名拿到真实 IP**，国内 App 的风控、支付、IP 校验都能正常工作。
-- 海外域名继续使用 Fake-IP → 保留首包加速，不影响日常体验。
+- Adds `rule-set:cn-domain` and `geosite:cn` to `fake-ip-filter` as a whole -> **all domestic domains get real IPs**, so risk control, payments and IP checks in domestic apps work.
+- Overseas domains keep using Fake-IP -> first-packet acceleration is preserved.
 
-`fallback-filter` 的逻辑是：国内 DNS 返回空、或解析结果不属于中国大陆时，改用海外 DNS 的结果，避免被污染。
+`fallback-filter` logic: if the domestic DNS returns empty, or the answer is not in mainland China, use the overseas DNS answer to avoid poisoning.
 
-另外 `nameserver-policy` 里对 `rule-set:advertising` 直接返回 `rcode://name_error`，比走 `REJECT` 更省资源。
+Also, `nameserver-policy` returns `rcode://name_error` for `rule-set:advertising` directly, which is cheaper than `REJECT`.
 
-### 必须保留 `no-resolve` 的地方
+### Where `no-resolve` must stay
 
-`RULE-SET,cn-cidr` 和 `GEOIP,CN` 都带了 `no-resolve`。去掉它，每个域名在匹配前都要先解析一次，首包延迟会明显变差。
+`RULE-SET,cn-cidr` and `GEOIP,CN` both carry `no-resolve`. Remove it and every domain is resolved before matching, noticeably hurting first-packet latency.
 
-## 三、部署步骤
+## 3. Deployment
 
-1. **准备节点**：编辑 `config.yaml` 的 `proxies` 段，填入你的真实回国节点。
-2. **命名要规范**：策略组靠正则筛选节点。
-   - 回国节点命名含 `CN-`、`回国` 或 `国内`
-   - 海外节点命名含 `OV-`、`海外`、`HK`、`JP`、`SG`、`US`
-   - 命名不符会被过滤掉，导致策略组为空。若不想改名，用 `override-cn-groups.stoverride` 调整关键词即可。
-3. **导入**：Stash → 配置 → 添加 → 从文件导入 `config.yaml`。
-4. **验证**：连接后打开淘宝，看连接列表里该域名是否命中 `🇨🇳 回国`。
+1. **Prepare nodes**: edit the `proxies` section of `config.yaml` and fill in your real China-bound nodes.
+2. **Name them properly**: policy groups select nodes by regex.
+   - China-bound node names contain `CN-`, `China` or `Return`
+   - Overseas node names contain `OV-`, `Overseas`, `HK`, `JP`, `SG`, `US`
+   - A non-matching name is filtered out, leaving the group empty. If you do not want to rename, use `override-cn-groups.stoverride` to adjust the keywords.
+3. **Import**: Stash -> Profiles -> Add -> Import `config.yaml` from file.
+4. **Verify**: connect, open Taobao, and check that the domain hits `CN-Return` in the connection list.
 
-### 节点命名示例
+### Node naming examples
 
 ```
-CN-上海-01        # 普通回国，电信
-CN-广州-02        # 普通回国，联通
-CN-BGP-03         # 回国 BGP 中转
-OV-HK-01          # 海外出口
+CN-Shanghai-01    # ordinary China-bound, China Telecom
+CN-Guangzhou-02   # ordinary China-bound, China Unicom
+CN-BGP-03         # China-bound BGP relay
+OV-HK-01          # overseas egress
 ```
 
-### 回国节点的测速地址
+### Benchmark URL for China-bound nodes
 
-回国节点请把 `benchmark-url` 设为国内地址（配置里用的是 `https://www.baidu.com`）。用 `gstatic.com` 测国内节点，延迟数字没有参考意义。
+Set `benchmark-url` for China-bound nodes to a domestic URL (this config uses `https://www.baidu.com`). Testing a China-bound node against `gstatic.com` gives a latency number that means nothing.
 
-## 四、iOS 平台注意事项
+## 4. iOS platform notes
 
-| 限制 | 影响 | 应对 |
+| Limit | Impact | Mitigation |
 |---|---|---|
-| 不支持 `PROCESS-NAME` / `PROCESS-PATH` | 无法按 App 分流 | 本配置全部按域名/IP 分流，不依赖进程名 |
-| 内存限制较严 | 大规则集会占用较多内存 | 规则集已改用 `text` 格式，体积比 `yaml` 小 30%~40% |
-| 后台易被系统回收 | 频繁重连耗电 | 策略组均设 `lazy: true`，减少后台测速 |
+| No `PROCESS-NAME` / `PROCESS-PATH` | Cannot route per app | Everything here routes by domain/IP, no process names needed |
+| Tight memory limits | Large rule sets use more memory | Rule sets use the `text` format, 30%~40% smaller than `yaml` |
+| Backgrounded apps get reclaimed | Reconnects drain battery | All groups set `lazy: true` to reduce background tests |
 
-## 五、耗电与连接优化
+## 5. Battery and connection tuning
 
-- 所有策略组都设了 `lazy: true`，未被使用时跳过自动测速。
-- `interval: 300` 是延迟测试间隔，回国线路波动大，不建议调太大。
-- `tolerance: 80`（回国）/ `50`（海外）用于抑制抖动，避免在多个节点间反复切换。
-- 建议开启 `on-demand` 按需连接，只在蜂窝网络或特定 SSID 下启用，在家连 Wi-Fi 时不必全程跑代理。
+- Every policy group sets `lazy: true`, skipping automatic tests while unused.
+- `interval: 300` is the latency-test interval; China routes are unstable, do not raise it too much.
+- `tolerance: 80` (China-bound) / `50` (Overseas) suppress flapping between nodes.
+- Consider `on-demand`: enable only on cellular or specific SSIDs, so home Wi-Fi does not run the proxy all the time.
 
-## 六、排障
+## 6. Troubleshooting
 
-| 现象 | 可能原因 | 排查 |
+| Symptom | Likely cause | Check |
 |---|---|---|
-| 国内网站打不开 | 回国组为空 | 检查节点命名是否匹配 `filter` 正则 |
-| 内容仍提示地区限制 | 节点落地不在大陆，或走了 CDN 境外节点 | 换节点；检查 `nameserver-policy` 是否生效 |
-| 淘宝/银行 App 登录异常 | 拿到的是 Fake-IP | 确认 `fake-ip-filter` 中 `rule-set:cn-domain` 已生效 |
-| 海外网站变慢 | 被兜底规则送进了回国 | 查看连接列表，把域名加进 `proxy-domain` 或手动规则 |
-| 验证码收不到 | DNS 与出口 IP 地区不一致 | 国内 App 的 DNS 必须走国内 DNS |
-| 耗电偏高 | 规则集过大或测速过频 | 降低 `interval` 频率、精简规则集 |
+| Domestic sites fail to load | China-bound group is empty | Does the node name match the `filter` regex? |
+| Region restriction still shown | Node exits outside mainland China, or CDN resolved overseas | Try another node; check `nameserver-policy` is effective |
+| Taobao / bank app login fails | Got a Fake-IP | Confirm `rule-set:cn-domain` in `fake-ip-filter` is active |
+| Overseas sites slow | Fallback sent them to China-bound | Check the connection list; add the domain to `proxy-domain` or a manual rule |
+| Verification codes not arriving | DNS region differs from egress IP | Domestic apps must use domestic DNS |
+| High battery drain | Rule sets too large or tests too frequent | Lower `interval` frequency, trim rule sets |
 
-排查工具：Stash 的「连接」页面能看到每条连接的命中规则和出口策略；也可以用 HTTP API 查询某个域名的最终匹配结果。
+Debugging: Stash's "Connections" page shows the matched rule and egress policy for each connection; the HTTP API can also query the final match for a domain.
 
-## 七、扩展：接入国内流媒体
+## 7. Extension: domestic streaming
 
-本方案未包含流媒体，因为它们需要**单独解锁节点**——普通回国节点通常无法播放爱奇艺、腾讯视频的版权内容。
+Streaming is not included because it needs a **dedicated unlock node** - ordinary China-bound nodes usually cannot play iQiyi / Tencent Video licensed content.
 
-如需接入，建议做成独立覆写，与主配置解耦：
+If you need it, do it as a separate override, decoupled from the main config:
 
-1. 单独准备一个流媒体解锁节点（通常标注为「流媒体」「解锁」）。
-2. 新建一个 `CN-Media` 策略组，只放该节点。
-3. 在规则中，把流媒体域名规则集放在 `cn-domain` **之前**，指向 `CN-Media`。
+1. Prepare a separate streaming unlock node (usually labelled "streaming" / "unlock").
+2. Add a `CN-Media` policy group containing only that node.
+3. Place the streaming domain rule set **before** `cn-domain`, pointing at `CN-Media`.
 
-顺序很关键：如果放在 `cn-domain` 之后，流媒体域名会先被回国组匹配走，解锁节点就永远用不上。
+Order matters: after `cn-domain`, streaming domains are matched by China-bound first and the unlock node is never used.
 
-## 八、规则集来源
+## 8. Rule set sources
 
-| 规则集 | 来源 | 说明 |
+| Rule set | Source | Notes |
 |---|---|---|
-| `cn-domain` | Loyalsoldier/surge-rules `direct.txt` | 国内常见服务域名 |
-| `cn-cidr` | 17mon/china_ip_list | 中国 IP 段 |
-| `lan-cidr` | Loyalsoldier/clash-rules `lancidr.txt` | 私有地址 |
-| `proxy-domain` | Loyalsoldier/surge-rules `proxy.txt` | 海外代理站点 |
-| `apple-domain` | Loyalsoldier/surge-rules `apple.txt` | 苹果服务 |
-| `advertising` | Loyalsoldier/surge-rules `reject.txt` | 广告与追踪 |
+| `cn-domain` | Loyalsoldier/surge-rules `direct.txt` | Common domestic service domains |
+| `cn-cidr` | 17mon/china_ip_list | China IP ranges |
+| `lan-cidr` | Loyalsoldier/clash-rules `lancidr.txt` | Private addresses |
+| `proxy-domain` | Loyalsoldier/surge-rules `proxy.txt` | Overseas sites needing a proxy |
+| `apple-domain` | Loyalsoldier/surge-rules `apple.txt` | Apple services |
+| `advertising` | Loyalsoldier/surge-rules `reject.txt` | Ads and tracking |
 
-均通过 jsDelivr CDN 拉取，`interval: 86400` 每日更新。首次使用需要能访问 `cdn.jsdelivr.net`。
+All are fetched via the jsDelivr CDN with `interval: 86400` (daily). First use requires access to `cdn.jsdelivr.net`.

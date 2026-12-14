@@ -12,11 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stash YAML 语法
+      - name: Stash YAML syntax
         run: |
           python3 -c "import yaml,sys; yaml.safe_load(open('stash-cn-return/config.yaml')); print('stash config.yaml OK')"
 
-      - name: Surge 分段结构
+      - name: Surge section structure
         run: |
           python3 - <<'PY'
           import re, sys
@@ -33,21 +33,38 @@ jobs:
           need = ['General', 'Proxy', 'Proxy Group', 'Rule', 'Host']
           missing = [k for k in need if k not in sections]
           if missing:
-              sys.exit(f'缺少段落: {missing}')
+              sys.exit(f'Missing sections: {missing}')
           rules = sections['Rule']
           if not any(r.startswith('FINAL') for r in rules):
-              sys.exit('[Rule] 缺少 FINAL')
+              sys.exit('[Rule] is missing FINAL')
           if rules[-1].split(',')[0] != 'FINAL':
-              sys.exit('FINAL 必须是 [Rule] 最后一条')
+              sys.exit('FINAL must be the last rule in [Rule]')
           if len(rules) > 5000:
-              sys.exit(f'内联规则 {len(rules)} 条，超过 iOS 5000 条告警线')
-          print(f'surge.conf OK: {len(sections)} 段, {len(rules)} 条内联规则')
+              sys.exit(f'{len(rules)} inline rules exceeds the iOS 5000-rule warning line')
+          # Every proxy referenced by a Rule must exist as a group or built-in policy
+          builtin = {'DIRECT', 'REJECT', 'REJECT-TINYGIF', 'REJECT-DROP'}
+          groups = {l.split('=')[0].strip() for l in sections['Proxy Group'] if '=' in l}
+          known = groups | builtin
+          bad = []
+          for r in rules:
+              parts = [p.strip() for p in r.split(',')]
+              if parts[0] in ('FINAL',):
+                  pol = ','.join(parts[1:]).strip()
+              else:
+                  # policy is the field after the condition (+no-resolve/pre-matching removed)
+                  pol = parts[2] if len(parts) > 2 else ''
+              pol = pol.replace(',no-resolve', '').replace(',pre-matching', '').strip()
+              if pol and pol not in known and not pol.startswith('server:'):
+                  bad.append((r, pol))
+          if bad:
+              sys.exit(f'Rules reference unknown policies: {bad}')
+          print(f'surge.conf OK: {len(sections)} sections, {len(rules)} inline rules')
           PY
 
-      - name: 无真实节点泄漏
+      - name: No real node links
         run: |
           if grep -rnE '(ss|vmess|trojan|hysteria2?|tuic)://' --include='*.conf' --include='*.yaml' . ; then
-            echo "::error::发现疑似真实订阅/节点链接"
+            echo "::error::Possible real subscription/node link found"
             exit 1
           fi
-          echo "无节点链接"
+          echo "no node links"

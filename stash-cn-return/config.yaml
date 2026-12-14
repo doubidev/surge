@@ -1,10 +1,13 @@
 ####################################################################
-#  Stash iOS · 海外用户回国访问配置
-#  场景：人在海外，需要访问中国内地的普通服务（淘宝、微信、12306、
-#        国内银行、国内 App、国内网站等），同时保持海外日常流量直连。
-#  DNS ：真实 IP 分流（兼容性优先），仅海外域名使用 Fake-IP。
-#  说明：本配置不含国内流媒体（爱奇艺/腾讯视频/B站/网易云等），
-#        这部分需要专门的解锁节点，另见 README 的「扩展」一节。
+#  Stash iOS · Overseas access to mainland China services
+#  Scenario: you are outside mainland China and need ordinary mainland
+#            services (Taobao, WeChat, 12306, domestic banks, domestic
+#            apps and websites ...), while everything else stays direct.
+#  DNS     : real-IP split routing (compatibility first). Only overseas
+#            domains use Fake-IP.
+#  Note    : domestic streaming services (iQiyi / Tencent Video / Bilibili
+#            / NetEase Cloud Music ...) are NOT included; they need a
+#            dedicated unlock node, see the "Extension" section in README.
 ####################################################################
 
 mode: rule
@@ -12,30 +15,31 @@ log-level: warning
 ipv6: false
 
 # ---------------------------------------------------------------
-# DNS：国内域名走国内 DNS 并返回真实 IP；海外域名走海外 DNS
+# DNS: domestic domains use domestic DNS and get real IPs;
+#      overseas domains use overseas DNS
 # ---------------------------------------------------------------
 dns:
   enable: true
   ipv6: false
 
-  # 用于解析其他 DNS 服务器的域名，必须写 IP
+  # Used to resolve the hostnames of the other DNS servers; must be IPs
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
     - 1.1.1.1
 
-  # 主力 DNS：国内 DoH，负责绝大多数国内域名
+  # Primary DNS: domestic DoH, handles the vast majority of domestic domains
   nameserver:
     - https://dns.alidns.com/dns-query
     - https://doh.pub/dns-query
 
-  # 备用 DNS：海外 DoH，用于被污染的海外域名
+  # Fallback DNS: overseas DoH, for poisoned overseas domains
   fallback:
     - https://1.1.1.1/dns-query
     - https://dns.google/dns-query
 
-  # 判定规则：国内 DNS 返回空结果、命中以下网段，或解析结果不属于 CN 时，
-  # 改用 fallback（海外 DNS）的结果。
+  # Decision rule: if the domestic DNS returns empty, or the answer falls in
+  # the ranges below, or does not belong to CN, use the fallback answer.
   fallback-filter:
     geoip: true
     geoip-code: CN
@@ -44,29 +48,32 @@ dns:
       - 0.0.0.0/8
       - 127.0.0.0/8
 
-  # 按域名指定 DNS：国内域名强制使用国内 DNS，避免被解析到海外 CDN
+  # Per-domain DNS: domestic domains are forced onto domestic DNS so they
+  # are not resolved to an overseas CDN
   nameserver-policy:
-    'geosite:cn,private': 
+    'geosite:cn,private':
       - https://dns.alidns.com/dns-query
       - https://doh.pub/dns-query
-    'rule-set:cn-domain': 
+    'rule-set:cn-domain':
       - https://dns.alidns.com/dns-query
       - https://doh.pub/dns-query
-    # 苹果服务走国内 DNS 可显著改善 App Store / iCloud 的加载速度
-    'geosite:apple-cn': 
+    # Apple services over domestic DNS noticeably speeds up App Store / iCloud
+    'geosite:apple-cn':
       - https://dns.alidns.com/dns-query
-    # 广告域名直接返回 NXDOMAIN，比 REJECT 更省资源
+    # Ad domains return NXDOMAIN directly; cheaper than REJECT
     'rule-set:advertising': 'rcode://name_error'
 
-  # 关键：这些域名不使用 Fake-IP，直接返回真实 IP
-  # 国内 App（尤其是带 IP 校验、风控、支付的服务）对 Fake-IP 敏感
+  # Key: these domains do NOT use Fake-IP, they get real IPs.
+  # Domestic apps (especially those with IP checks, risk control, payments)
+  # are sensitive to Fake-IP.
   fake-ip-range: 198.18.0.1/16
   fake-ip-filter:
-    # 国内域名整体走真实解析——这是「兼容性优先」的核心
+    # Domestic domains as a whole use real resolution -- the core of
+    # "compatibility first"
     - 'rule-set:cn-domain'
     - 'geosite:cn'
     - 'geosite:private'
-    # 苹果推送与网络探测，必须真实 IP
+    # Apple push and captive portal probes: real IP is required
     - '+.push.apple.com'
     - '+.push-apple.com.akadns.net'
     - '*.apple.com'
@@ -77,13 +84,13 @@ dns:
     - '*.gvt1.com'
     - '*.gvt2.com'
     - '*.captive.apple.com'
-    # 局域网 / mDNS / SSDP
+    # LAN / mDNS / SSDP
     - '+.local'
     - '+.lan'
     - '+.arpa'
     - '+.in-addr.arpa'
     - '+.ip6.arpa'
-    # 游戏与语音（Fake-IP 会导致 NAT 类型异常、语音不通）
+    # Gaming and voice (Fake-IP breaks NAT type and voice calls)
     - '+.stun.*.*'
     - '+.stun.*.*.*'
     - '+.stun.*.*.*.*'
@@ -93,39 +100,41 @@ dns:
     - '*.*.xboxlive.com'
     - '*.n.n.srv.nintendo.net'
     - 'lens.l.google.com'
-    # 微信 / QQ 语音视频
+    # WeChat / QQ voice and video
     - '+.wechat.com'
     - '+.weixin.qq.com'
     - '+.qpic.cn'
     - '+.gtimg.com'
 
-  # 解析代理节点自身的域名，避免递归查询
+  # Resolve the proxy nodes' own hostnames, avoiding recursive lookups
   proxy-server-nameserver:
     - 223.5.5.5
     - https://dns.alidns.com/dns-query
 
 # ---------------------------------------------------------------
-# 节点
+# Proxies
 # ---------------------------------------------------------------
-# 回国线路请填在这里。命名建议带上地区与用途前缀，
-# 后面策略组靠正则筛选，命名不规范会导致分组为空。
+# Put your China-bound lines here. Use a region/purpose prefix in the name:
+# the policy groups below pick nodes by regex, and a non-matching name
+# means an empty group.
 #
-# 命名示例：
-#   CN-上海-01      （普通回国，电信）
-#   CN-广州-02      （普通回国，联通）
-#   CN-BGP-03       （回国 BGP 中转）
-#   OV-HK-01        （海外日常出口）
+# Naming examples:
+#   CN-Shanghai-01  (ordinary China-bound, China Telecom)
+#   CN-Guangzhou-02 (ordinary China-bound, China Unicom)
+#   CN-BGP-03       (China-bound BGP relay)
+#   OV-HK-01        (everyday overseas egress)
 #
-# 下面保留一条示例，请替换为你的真实节点。
+# One example kept below; replace it with your real node.
 proxies:
-  - name: 'CN-上海-01'
+  - name: 'CN-Shanghai-01'
     type: ss
     server: cn-sh01.example.com
     port: 443
     cipher: aes-256-gcm
     password: 'YOUR_PASSWORD'
     udp: true
-    # 回国节点的测速建议用国内地址，否则延迟数值没有参考意义
+    # For China-bound nodes the benchmark should hit a domestic URL;
+    # otherwise the latency number means nothing
     benchmark-url: https://www.baidu.com
     benchmark-timeout: 5
 
@@ -141,106 +150,106 @@ proxies:
     benchmark-timeout: 5
 
 # ---------------------------------------------------------------
-# 策略组
+# Proxy groups
 # ---------------------------------------------------------------
 proxy-groups:
-  # ---- 回国主控：日常手动切换的入口 ----
-  - name: '🇨🇳 回国'
+  # ---- China-bound main selector: the group you switch by hand ----
+  - name: 'CN-Return'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/China.png
     proxies:
-      - '♻️ 回国-自动'
+      - 'CN-Auto'
       - DIRECT
     include-all-proxies: true
-    filter: 'CN-|回国|国内'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    filter: 'CN-|China|Return'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     interval: 300
     lazy: true
 
-  # ---- 回国自动优选：给不想手动切的用户 ----
-  # 用 url-test 而非 smart，因为回国线路波动大，
-  # 明确以百度延迟为准更容易判断「是不是真的通」。
-  - name: '♻️ 回国-自动'
+  # ---- China-bound auto-select: for those who do not switch by hand ----
+  # url-test rather than smart: China routes are unstable, and Baidu latency
+  # is a clearer "does it actually work" signal.
+  - name: 'CN-Auto'
     type: url-test
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Auto.png
     include-all-proxies: true
-    filter: 'CN-|回国|国内'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    filter: 'CN-|China|Return'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     url: https://www.baidu.com
     interval: 300
     tolerance: 80
     lazy: true
 
-  # ---- 回国按地区细分（可选，隐藏组，供主控引用）----
-  - name: '♻️ 回国-电信'
+  # ---- China-bound by ISP (optional, hidden, referenced by the main group) ----
+  - name: 'CN-Telecom'
     type: url-test
     hidden: true
     include-all-proxies: true
-    filter: '电信|CTCC|CN-.*电信'
+    filter: 'CTCC|Telecom|CN-.*Telecom'
     url: https://www.baidu.com
     interval: 600
     lazy: true
 
-  - name: '♻️ 回国-联通'
+  - name: 'CN-Unicom'
     type: url-test
     hidden: true
     include-all-proxies: true
-    filter: '联通|CUCC'
+    filter: 'CUCC|Unicom'
     url: https://www.baidu.com
     interval: 600
     lazy: true
 
-  - name: '♻️ 回国-移动'
+  - name: 'CN-Mobile'
     type: url-test
     hidden: true
     include-all-proxies: true
-    filter: '移动|CMCC'
+    filter: 'CMCC|Mobile'
     url: https://www.baidu.com
     interval: 600
     lazy: true
 
-  # ---- 海外日常出口 ----
-  - name: '🌍 海外'
+  # ---- Everyday overseas egress ----
+  - name: 'Overseas'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Global.png
     proxies:
-      - '♻️ 海外-自动'
+      - 'Overseas-Auto'
       - DIRECT
     include-all-proxies: true
-    filter: 'OV-|海外|HK|JP|SG|US'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    filter: 'OV-|Overseas|HK|JP|SG|US'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     interval: 300
     lazy: true
 
-  - name: '♻️ 海外-自动'
+  - name: 'Overseas-Auto'
     type: url-test
     hidden: true
     include-all-proxies: true
-    filter: 'OV-|海外|HK|JP|SG|US'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    filter: 'OV-|Overseas|HK|JP|SG|US'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
     lazy: true
 
-  # ---- 兜底：所有未匹配的流量 ----
-  - name: '🐟 兜底'
+  # ---- Fallback: all unmatched traffic ----
+  - name: 'Fallback'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Final.png
     proxies:
       - DIRECT
-      - '🌍 海外'
-      - '🇨🇳 回国'
+      - 'Overseas'
+      - 'CN-Return'
 
 # ---------------------------------------------------------------
-# 规则集
+# Rule providers
 # ---------------------------------------------------------------
 rule-providers:
-  # 注意：全部使用 domain-text / ipcidr-text 格式。
-  # 相比 yaml 格式体积小 30%~40%，且解析更快、内存占用更低，
-  # 这对 iOS 的内存限制很关键。改格式后 path 后缀也要跟着改。
+  # Note: all use domain-text / ipcidr-text format.
+  # Compared with yaml, the text format is 30%~40% smaller, parses faster
+  # and uses less memory -- critical under iOS memory limits.
 
-  # 国内常见服务域名（含淘宝、京东、12306、国内银行等）
+  # Common domestic service domains (Taobao, JD.com, 12306, domestic banks ...)
   cn-domain:
     behavior: domain
     format: text
@@ -248,7 +257,7 @@ rule-providers:
     path: ./rules/cn-domain.txt
     interval: 86400
 
-  # 中国 IP 段，作为域名规则漏网时的兜底
+  # China IP ranges, as a backstop for domains missed by the domain rules
   cn-cidr:
     behavior: ipcidr
     format: text
@@ -256,7 +265,7 @@ rule-providers:
     path: ./rules/cn-cidr.txt
     interval: 86400
 
-  # 局域网 / 私有地址
+  # LAN / private addresses
   lan-cidr:
     behavior: ipcidr
     format: yaml
@@ -264,7 +273,7 @@ rule-providers:
     path: ./rules/lan-cidr.yaml
     interval: 86400
 
-  # 海外需要代理的站点（Google / YouTube / Telegram 等）
+  # Overseas sites that need a proxy (Google / YouTube / Telegram ...)
   proxy-domain:
     behavior: domain
     format: text
@@ -272,7 +281,7 @@ rule-providers:
     path: ./rules/proxy-domain.txt
     interval: 86400
 
-  # 苹果服务：直连最快
+  # Apple services: going direct is fastest
   apple-domain:
     behavior: domain
     format: text
@@ -280,7 +289,7 @@ rule-providers:
     path: ./rules/apple-domain.txt
     interval: 86400
 
-  # 广告与追踪
+  # Ads and tracking
   advertising:
     behavior: domain
     format: text
@@ -289,18 +298,18 @@ rule-providers:
     interval: 86400
 
 # ---------------------------------------------------------------
-# 分流规则
+# Routing rules
 # ---------------------------------------------------------------
-# 顺序原则：
-#   1. 本地/私有流量先直连，避免被任何代理规则截走
-#   2. 广告先拦，减少后续无用解析
-#   3. 国内域名 → 回国
-#   4. 国内 IP → 回国
-#   5. 海外代理域名 → 海外
-#   6. 苹果服务 → 直连
-#   7. 兜底
+# Order rationale:
+#   1. local / private traffic goes direct first, so no proxy rule grabs it
+#   2. ads are rejected first, cutting pointless lookups
+#   3. domestic domains -> China-bound
+#   4. domestic IPs -> China-bound
+#   5. overseas proxy domains -> Overseas
+#   6. Apple services -> direct
+#   7. fallback
 rules:
-  # --- 1. 局域网与私有地址，必须最先，且不解析 ---
+  # --- 1. LAN and private addresses first, no-resolve ---
   - RULE-SET,lan-cidr,DIRECT,no-resolve
   - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
   - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
@@ -311,37 +320,38 @@ rules:
   - IP-CIDR6,fe80::/10,DIRECT,no-resolve
   - GEOIP,LAN,DIRECT,no-resolve
 
-  # --- 2. 广告拦截：pre-matching 让拒绝在建连前生效，iOS 上显著省电 ---
+  # --- 2. Ad blocking: pre-matching rejects before connect, big battery win on iOS ---
   - RULE-SET,advertising,REJECT-TINYGIF,pre-matching
   - DOMAIN-SUFFIX,doubleclick.net,REJECT-TINYGIF,pre-matching
   - DOMAIN-SUFFIX,googlesyndication.com,REJECT-TINYGIF,pre-matching
 
-  # --- 3. 苹果服务直连（含推送，不走回国也不走海外）---
+  # --- 3. Apple services direct (push included: neither China-bound nor Overseas) ---
   - RULE-SET,apple-domain,DIRECT
 
-  # --- 4. 国内域名 → 回国 ---
-  - RULE-SET,cn-domain,🇨🇳 回国
+  # --- 4. Domestic domains -> China-bound ---
+  - RULE-SET,cn-domain,CN-Return
 
-  # --- 5. 国内 IP 兜底 → 回国 ---
-  # no-resolve 很重要：没有它每个域名都要先解析，首包会明显变慢
-  - RULE-SET,cn-cidr,🇨🇳 回国,no-resolve
-  - GEOIP,CN,🇨🇳 回国,no-resolve
+  # --- 5. Domestic IPs backstop -> China-bound ---
+  # no-resolve matters: without it every domain is resolved first, and the
+  # first packet gets noticeably slower
+  - RULE-SET,cn-cidr,CN-Return,no-resolve
+  - GEOIP,CN,CN-Return,no-resolve
 
-  # --- 6. 海外代理域名 → 海外 ---
-  - RULE-SET,proxy-domain,🌍 海外
-  - DOMAIN-SUFFIX,google.com,🌍 海外
-  - DOMAIN-SUFFIX,googleapis.com,🌍 海外
-  - DOMAIN-SUFFIX,gstatic.com,🌍 海外
-  - DOMAIN-SUFFIX,youtube.com,🌍 海外
-  - DOMAIN-SUFFIX,ytimg.com,🌍 海外
-  - DOMAIN-SUFFIX,telegram.org,🌍 海外
-  - DOMAIN-SUFFIX,t.me,🌍 海外
-  - DOMAIN-SUFFIX,x.com,🌍 海外
-  - DOMAIN-SUFFIX,twitter.com,🌍 海外
-  - DOMAIN-SUFFIX,openai.com,🌍 海外
-  - DOMAIN-SUFFIX,chatgpt.com,🌍 海外
-  - DOMAIN-SUFFIX,github.com,🌍 海外
-  - DOMAIN-SUFFIX,githubusercontent.com,🌍 海外
+  # --- 6. Overseas proxy domains -> Overseas ---
+  - RULE-SET,proxy-domain,Overseas
+  - DOMAIN-SUFFIX,google.com,Overseas
+  - DOMAIN-SUFFIX,googleapis.com,Overseas
+  - DOMAIN-SUFFIX,gstatic.com,Overseas
+  - DOMAIN-SUFFIX,youtube.com,Overseas
+  - DOMAIN-SUFFIX,ytimg.com,Overseas
+  - DOMAIN-SUFFIX,telegram.org,Overseas
+  - DOMAIN-SUFFIX,t.me,Overseas
+  - DOMAIN-SUFFIX,x.com,Overseas
+  - DOMAIN-SUFFIX,twitter.com,Overseas
+  - DOMAIN-SUFFIX,openai.com,Overseas
+  - DOMAIN-SUFFIX,chatgpt.com,Overseas
+  - DOMAIN-SUFFIX,github.com,Overseas
+  - DOMAIN-SUFFIX,githubusercontent.com,Overseas
 
-  # --- 7. 兜底：默认直连（海外本地网络本身就是通的）---
-  - MATCH,🐟 兜底
+  # --- 7. Fallback: direct by default (overseas networks already reach most sites) ---
+  - MATCH,Fallback

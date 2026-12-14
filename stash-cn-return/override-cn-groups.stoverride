@@ -1,85 +1,86 @@
-# 覆写：调整回国策略组的节点筛选
+# Override: adjust the China-bound policy group node filters
 #
-# 用途：如果你给节点改了命名，用这个覆写覆盖主配置里的 filter 正则，
-#       而不必重新导入整份 config.yaml。
-# 安装方式：Stash → 配置 → 覆写 → 添加本地文件
+# Use this when you renamed your nodes: it overrides the filter regexes
+# from the main config without re-importing the whole config.yaml.
+# Install: Stash -> Profiles -> Overrides -> Add local file
 #
-# 合并语义提醒：
-#   proxy-groups 默认「前插」，同名策略组不会覆盖主配置里的那个，
-#   而是新增一个同名组。所以这里用 #!replace 明确替换整段。
+# Merge semantics warning:
+#   proxy-groups are prepended by default; a group with the same name does
+#   NOT replace the one in the main config, it adds another group of the
+#   same name. Hence #!replace below replaces the whole block.
 
-name: '🇨🇳 回国分组自定义'
-desc: '按节点命名规则重新划分回国 / 海外策略组'
+name: 'CN-Return group customization'
+desc: 'Re-partition China-bound / overseas policy groups by node naming'
 version: '1.0.0'
 
 arguments-version: 1
 arguments:
   cn_keywords:
     type: input
-    title: 回国节点关键词
-    description: 用竖线分隔，匹配节点名即视为回国节点
-    default: 'CN-|回国|国内'
+    title: China-bound node keywords
+    description: Pipe-separated; a node whose name matches is treated as China-bound
+    default: 'CN-|China|Return'
     required: true
     max-length: 200
   ov_keywords:
     type: input
-    title: 海外节点关键词
-    description: 用竖线分隔，匹配节点名即视为海外出口
-    default: 'OV-|海外|HK|JP|SG|US'
+    title: Overseas node keywords
+    description: Pipe-separated; a node whose name matches is treated as overseas egress
+    default: 'OV-|Overseas|HK|JP|SG|US'
     required: true
     max-length: 200
 
 proxy-groups: #!replace
-  - name: '🇨🇳 回国'
+  - name: 'CN-Return'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/China.png
     proxies:
-      - '♻️ 回国-自动'
+      - 'CN-Auto'
       - DIRECT
     include-all-proxies: true
     filter: '${args.cn_keywords}'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     interval: 300
     lazy: true
 
-  - name: '♻️ 回国-自动'
+  - name: 'CN-Auto'
     type: url-test
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Auto.png
     include-all-proxies: true
     filter: '${args.cn_keywords}'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     url: https://www.baidu.com
     interval: 300
     tolerance: 80
     lazy: true
 
-  - name: '🌍 海外'
+  - name: 'Overseas'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Global.png
     proxies:
-      - '♻️ 海外-自动'
+      - 'Overseas-Auto'
       - DIRECT
     include-all-proxies: true
     filter: '${args.ov_keywords}'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     interval: 300
     lazy: true
 
-  - name: '♻️ 海外-自动'
+  - name: 'Overseas-Auto'
     type: url-test
     hidden: true
     include-all-proxies: true
     filter: '${args.ov_keywords}'
-    exclude-filter: '剩余|流量|到期|官网|过期'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     url: http://www.gstatic.com/generate_204
     interval: 300
     tolerance: 50
     lazy: true
 
-  - name: '🐟 兜底'
+  - name: 'Fallback'
     type: select
     icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Final.png
     proxies:
       - DIRECT
-      - '🌍 海外'
-      - '🇨🇳 回国'
+      - 'Overseas'
+      - 'CN-Return'
