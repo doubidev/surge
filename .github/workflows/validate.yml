@@ -1,0 +1,53 @@
+name: validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stash YAML 语法
+        run: |
+          python3 -c "import yaml,sys; yaml.safe_load(open('stash-cn-return/config.yaml')); print('stash config.yaml OK')"
+
+      - name: Surge 分段结构
+        run: |
+          python3 - <<'PY'
+          import re, sys
+          lines = open('surge6-cn-return/surge.conf', encoding='utf-8').read().splitlines()
+          sections, cur = {}, None
+          for l in lines:
+              s = l.strip()
+              m = re.fullmatch(r'\[(.+)\]', s)
+              if m:
+                  cur = m.group(1)
+                  sections[cur] = []
+              elif cur and s and not s.startswith(('#', ';', '//')):
+                  sections[cur].append(s)
+          need = ['General', 'Proxy', 'Proxy Group', 'Rule', 'Host']
+          missing = [k for k in need if k not in sections]
+          if missing:
+              sys.exit(f'缺少段落: {missing}')
+          rules = sections['Rule']
+          if not any(r.startswith('FINAL') for r in rules):
+              sys.exit('[Rule] 缺少 FINAL')
+          if rules[-1].split(',')[0] != 'FINAL':
+              sys.exit('FINAL 必须是 [Rule] 最后一条')
+          if len(rules) > 5000:
+              sys.exit(f'内联规则 {len(rules)} 条，超过 iOS 5000 条告警线')
+          print(f'surge.conf OK: {len(sections)} 段, {len(rules)} 条内联规则')
+          PY
+
+      - name: 无真实节点泄漏
+        run: |
+          if grep -rnE '(ss|vmess|trojan|hysteria2?|tuic)://' --include='*.conf' --include='*.yaml' . ; then
+            echo "::error::发现疑似真实订阅/节点链接"
+            exit 1
+          fi
+          echo "无节点链接"

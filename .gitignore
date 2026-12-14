@@ -1,0 +1,5 @@
+.DS_Store
+*.log
+# 本地私有配置（含真实节点，勿提交）
+private/
+*-private.*
