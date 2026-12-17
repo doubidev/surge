@@ -253,7 +253,7 @@ rule-providers:
   cn-domain:
     behavior: domain
     format: text
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/surge-rules@release/direct.txt
+    url: https://doubidev.github.io/surge/rules/stash/cn-domain.txt
     path: ./rules/cn-domain.txt
     interval: 86400
 
@@ -261,7 +261,7 @@ rule-providers:
   cn-cidr:
     behavior: ipcidr
     format: text
-    url: https://cdn.jsdelivr.net/gh/17mon/china_ip_list@master/china_ip_list.txt
+    url: https://doubidev.github.io/surge/rules/stash/cn-cidr.txt
     path: ./rules/cn-cidr.txt
     interval: 86400
 
@@ -269,7 +269,7 @@ rule-providers:
   lan-cidr:
     behavior: ipcidr
     format: yaml
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/clash-rules@release/lancidr.txt
+    url: https://doubidev.github.io/surge/rules/stash/lan-cidr.yaml
     path: ./rules/lan-cidr.yaml
     interval: 86400
 
@@ -277,7 +277,7 @@ rule-providers:
   proxy-domain:
     behavior: domain
     format: text
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/surge-rules@release/proxy.txt
+    url: https://doubidev.github.io/surge/rules/stash/proxy-domain.txt
     path: ./rules/proxy-domain.txt
     interval: 86400
 
@@ -285,7 +285,7 @@ rule-providers:
   apple-domain:
     behavior: domain
     format: text
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/surge-rules@release/apple.txt
+    url: https://doubidev.github.io/surge/rules/stash/apple-domain.txt
     path: ./rules/apple-domain.txt
     interval: 86400
 
@@ -293,7 +293,7 @@ rule-providers:
   advertising:
     behavior: domain
     format: text
-    url: https://cdn.jsdelivr.net/gh/Loyalsoldier/surge-rules@release/reject.txt
+    url: https://doubidev.github.io/surge/rules/stash/advertising.txt
     path: ./rules/advertising.txt
     interval: 86400
 

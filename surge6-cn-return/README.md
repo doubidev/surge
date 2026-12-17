@@ -286,13 +286,17 @@ All rules here go through `DOMAIN-SET` / `RULE-SET`, none are inline, specifical
 
 ## 9. Rule set sources
 
-| Purpose | Resource |
-|---|---|
-| Domestic domains | `Loyalsoldier/surge-rules` `direct.txt` |
-| China IP ranges | `Loyalsoldier/surge-rules` `cncidr.txt` |
-| Overseas proxy domains | `Loyalsoldier/surge-rules` `proxy.txt` |
-| Apple services | `Loyalsoldier/surge-rules` `apple.txt` |
-| Ad blocking | `Loyalsoldier/surge-rules` `reject.txt` |
-| LAN | Surge built-in `LAN` rule set |
+All rule sets are vendored into this repository under `rules/surge/` and served from GitHub Pages, so the config no longer depends on `raw.githubusercontent.com` for them. They are copies of the Loyalsoldier `surge-rules` release lists (kept in sync by `scripts/update-rules.sh`).
 
-All from GitHub Raw, updated every 24 h by default. First use requires access to `raw.githubusercontent.com`; if blocked, swap the domain for a mirror (e.g. `cdn.jsdelivr.net`).
+| Purpose | Local file | Upstream |
+|---|---|---|
+| Domestic domains | `rules/surge/direct.txt` | `Loyalsoldier/surge-rules` `direct.txt` |
+| China IP ranges | `rules/surge/cncidr.txt` | `Loyalsoldier/surge-rules` `cncidr.txt` |
+| Overseas proxy domains | `rules/surge/proxy.txt` | `Loyalsoldier/surge-rules` `proxy.txt` |
+| Apple services | `rules/surge/apple.txt` | `Loyalsoldier/surge-rules` `apple.txt` |
+| Ad blocking | `rules/surge/reject.txt` | `Loyalsoldier/surge-rules` `reject.txt` |
+| LAN | Surge built-in `LAN` rule set | — |
+
+Served as `https://doubidev.github.io/surge/rules/surge/<file>`. GitHub Pages has a 600 s cache, so edits made here propagate within minutes; the profile's `#!MANAGED-CONFIG interval=86400` still pulls the config daily.
+
+To refresh the copies: `bash scripts/update-rules.sh` (downloads the upstream lists, checks them, prints a diff summary).

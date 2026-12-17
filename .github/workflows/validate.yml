@@ -61,6 +61,28 @@ jobs:
           print(f'surge.conf OK: {len(sections)} sections, {len(rules)} inline rules')
           PY
 
+      - name: Vendored rule sets in sync
+        run: bash scripts/update-rules.sh --check
+
+      - name: Rule URLs point at local files
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, sys
+          root = pathlib.Path('.')
+          base = 'https://doubidev.github.io/surge/'
+          bad = []
+          for conf, pat in [('surge6-cn-return/surge.conf', r'(?:DOMAIN-SET|RULE-SET)[,:](https://doubidev\.github\.io/surge/[^, =]+)'),
+                            ('stash-cn-return/config.yaml', r'url:\s*(https://doubidev\.github\.io/surge/\S+)')]:
+              text = (root / conf).read_text(encoding='utf-8')
+              for u in re.findall(pat, text):
+                  rel = u[len(base):]
+                  if not (root / rel).is_file():
+                      bad.append((conf, rel))
+          if bad:
+              sys.exit(f'config references missing local rule files: {bad}')
+          print('all referenced rule URLs resolve to files in the repo')
+          PY
+
       - name: No real node links
         run: |
           if grep -rnE '(ss|vmess|trojan|hysteria2?|tuic)://' --include='*.conf' --include='*.yaml' . ; then

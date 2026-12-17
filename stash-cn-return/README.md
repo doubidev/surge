@@ -119,13 +119,15 @@ Order matters: after `cn-domain`, streaming domains are matched by China-bound f
 
 ## 8. Rule set sources
 
-| Rule set | Source | Notes |
-|---|---|---|
-| `cn-domain` | Loyalsoldier/surge-rules `direct.txt` | Common domestic service domains |
-| `cn-cidr` | 17mon/china_ip_list | China IP ranges |
-| `lan-cidr` | Loyalsoldier/clash-rules `lancidr.txt` | Private addresses |
-| `proxy-domain` | Loyalsoldier/surge-rules `proxy.txt` | Overseas sites needing a proxy |
-| `apple-domain` | Loyalsoldier/surge-rules `apple.txt` | Apple services |
-| `advertising` | Loyalsoldier/surge-rules `reject.txt` | Ads and tracking |
+All rule sets are vendored into this repository under `rules/stash/` and served from GitHub Pages, so the config no longer depends on `cdn.jsdelivr.net` for them. They are copies of the upstream lists (kept in sync by `scripts/update-rules.sh`).
 
-All are fetched via the jsDelivr CDN with `interval: 86400` (daily). First use requires access to `cdn.jsdelivr.net`.
+| Rule set | Local file | Upstream |
+|---|---|---|
+| `cn-domain` | `rules/stash/cn-domain.txt` | Loyalsoldier/surge-rules `direct.txt` |
+| `cn-cidr` | `rules/stash/cn-cidr.txt` | 17mon/china_ip_list `china_ip_list.txt` |
+| `lan-cidr` | `rules/stash/lan-cidr.yaml` | Loyalsoldier/clash-rules `lancidr.txt` |
+| `proxy-domain` | `rules/stash/proxy-domain.txt` | Loyalsoldier/surge-rules `proxy.txt` |
+| `apple-domain` | `rules/stash/apple-domain.txt` | Loyalsoldier/surge-rules `apple.txt` |
+| `advertising` | `rules/stash/advertising.txt` | Loyalsoldier/surge-rules `reject.txt` |
+
+Served as `https://doubidev.github.io/surge/rules/stash/<file>` with `interval: 86400` (daily). GitHub Pages has a 600 s cache, so edits propagate within minutes.
