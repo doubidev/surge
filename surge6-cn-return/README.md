@@ -44,7 +44,7 @@ The fallback is `DIRECT` on purpose: outside mainland China most overseas sites 
 ### Rule order
 
 ```
-LAN -> ad blocking -> Apple system -> domestic domains -> domestic IPs -> overseas proxy domains -> Muse (US) -> US IPs (GEOIP,US) -> FINAL
+LAN -> ad blocking -> Apple system -> domestic domains -> domestic IPs -> explicit overseas domains -> Muse (US) -> US IPs (GEOIP,US) -> FINAL
 ```
 
 `DOMAIN-SET` comes before IP ranges because a domain match needs no DNS lookup and is faster; only unmatched domains fall through to the `cncidr` IP ranges.
@@ -132,7 +132,7 @@ This is the most misunderstood part of `GEOIP`. With `no-resolve`, the rule **on
 | Domain, after only domain rules that all missed | no (no resolution triggered) |
 | Domain, hitting the `FINAL` fallback | no |
 
-In other words, **`GEOIP,US` is an "IP backstop", not a guarantee for all US sites**. What actually decides US sites is the `DOMAIN-SET,proxy.txt` domain rules. If you want "any US IP goes to the US exit", remove `no-resolve` - at the cost of resolving every domain first (slower first packet, and requests fail outright when DNS fails).
+In other words, **`GEOIP,US` is an "IP backstop", not a guarantee for all US sites**. What actually decides US sites is the explicit `DOMAIN-SUFFIX` lines in section 6 (and the Muse domain rules). If you want "any US IP goes to the US exit", remove `no-resolve` - at the cost of resolving every domain first (slower first packet, and requests fail outright when DNS fails).
 
 #### Point 2: the default DB's US coverage is incomplete
 
@@ -292,7 +292,6 @@ All rule sets are vendored into this repository under `rules/surge/` and served 
 |---|---|---|
 | Domestic domains | `rules/surge/direct.txt` | `Loyalsoldier/surge-rules` `direct.txt` |
 | China IP ranges | `rules/surge/cncidr.txt` | `Loyalsoldier/surge-rules` `cncidr.txt` |
-| Overseas proxy domains | `rules/surge/proxy.txt` | `Loyalsoldier/surge-rules` `proxy.txt` |
 | Apple services | `rules/surge/apple.txt` | `Loyalsoldier/surge-rules` `apple.txt` |
 | Ad blocking | `rules/surge/reject.txt` | `Loyalsoldier/surge-rules` `reject.txt` |
 | Muse (Meta AI) | `rules/surge/muse.txt` | hand-maintained |

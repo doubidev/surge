@@ -299,14 +299,6 @@ rule-providers:
     path: ./rules/lan-cidr.yaml
     interval: 86400
 
-  # Overseas sites that need a proxy (Google / YouTube / Telegram ...)
-  proxy-domain:
-    behavior: domain
-    format: text
-    url: https://doubidev.github.io/surge/rules/stash/proxy-domain.txt
-    path: ./rules/proxy-domain.txt
-    interval: 86400
-
   # Apple services: going direct is fastest
   apple-domain:
     behavior: domain
@@ -373,7 +365,8 @@ rules:
   - GEOIP,CN,CN-Return,no-resolve
 
   # --- 6. Overseas proxy domains -> Overseas ---
-  - RULE-SET,proxy-domain,Overseas
+  # Explicit allow-list only; the 27k-domain proxy.txt was dropped because
+  # the default exit is DIRECT (see README).
   - DOMAIN-SUFFIX,google.com,Overseas
   - DOMAIN-SUFFIX,googleapis.com,Overseas
   - DOMAIN-SUFFIX,gstatic.com,Overseas

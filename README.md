@@ -62,7 +62,6 @@ The rule sets the configs reference are **vendored in this repo** under `rules/`
 | `rules/surge/apple.txt` | Apple services | `Loyalsoldier/surge-rules` `apple.txt` |
 | `rules/surge/direct.txt` | Domestic domains | `Loyalsoldier/surge-rules` `direct.txt` |
 | `rules/surge/cncidr.txt` | China IP ranges | `Loyalsoldier/surge-rules` `cncidr.txt` |
-| `rules/surge/proxy.txt` | Overseas domains | `Loyalsoldier/surge-rules` `proxy.txt` |
 | `rules/surge/muse.txt` | Muse (Meta AI) → US | hand-maintained |
 | `rules/stash/*.txt` | Same lists in Stash text format | `Loyalsoldier/surge-rules` |
 | `rules/stash/muse-domain.txt` | Muse (Meta AI) → US | hand-maintained |

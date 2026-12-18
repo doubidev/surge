@@ -29,7 +29,7 @@ For **users outside mainland China who need ordinary mainland services**. The go
 ### Rule order
 
 ```
-LAN/private -> ad blocking -> Apple services -> domestic domains -> domestic IPs -> overseas proxy domains -> fallback
+LAN/private -> ad blocking -> Apple services -> domestic domains -> domestic IPs -> explicit overseas domains -> Muse (US) -> fallback
 ```
 
 Two key ordering decisions:
@@ -99,7 +99,7 @@ Set `benchmark-url` for China-bound nodes to a domestic URL (this config uses `h
 | Domestic sites fail to load | China-bound group is empty | Does the node name match the `filter` regex? |
 | Region restriction still shown | Node exits outside mainland China, or CDN resolved overseas | Try another node; check `nameserver-policy` is effective |
 | Taobao / bank app login fails | Got a Fake-IP | Confirm `rule-set:cn-domain` in `fake-ip-filter` is active |
-| Overseas sites slow | Fallback sent them to China-bound | Check the connection list; add the domain to `proxy-domain` or a manual rule |
+| Overseas sites slow | Fallback sent them to China-bound | Check the connection list; add a `DOMAIN-SUFFIX` rule for the domain, or extend the explicit Overseas list |
 | Verification codes not arriving | DNS region differs from egress IP | Domestic apps must use domestic DNS |
 | High battery drain | Rule sets too large or tests too frequent | Lower `interval` frequency, trim rule sets |
 
@@ -126,7 +126,6 @@ All rule sets are vendored into this repository under `rules/stash/` and served 
 | `cn-domain` | `rules/stash/cn-domain.txt` | Loyalsoldier/surge-rules `direct.txt` |
 | `cn-cidr` | `rules/stash/cn-cidr.txt` | 17mon/china_ip_list `china_ip_list.txt` |
 | `lan-cidr` | `rules/stash/lan-cidr.yaml` | Loyalsoldier/clash-rules `lancidr.txt` |
-| `proxy-domain` | `rules/stash/proxy-domain.txt` | Loyalsoldier/surge-rules `proxy.txt` |
 | `apple-domain` | `rules/stash/apple-domain.txt` | Loyalsoldier/surge-rules `apple.txt` |
 | `advertising` | `rules/stash/advertising.txt` | Loyalsoldier/surge-rules `reject.txt` |
 | `muse-domain` | `rules/stash/muse-domain.txt` | hand-maintained (Muse / Meta AI → `US`) |
