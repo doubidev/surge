@@ -129,5 +129,8 @@ All rule sets are vendored into this repository under `rules/stash/` and served 
 | `proxy-domain` | `rules/stash/proxy-domain.txt` | Loyalsoldier/surge-rules `proxy.txt` |
 | `apple-domain` | `rules/stash/apple-domain.txt` | Loyalsoldier/surge-rules `apple.txt` |
 | `advertising` | `rules/stash/advertising.txt` | Loyalsoldier/surge-rules `reject.txt` |
+| `muse-domain` | `rules/stash/muse-domain.txt` | hand-maintained (Muse / Meta AI → `US`) |
 
 Served as `https://doubidev.github.io/surge/rules/stash/<file>` with `interval: 86400` (daily). GitHub Pages has a 600 s cache, so edits propagate within minutes.
+
+`muse-domain` is matched before `MATCH,Fallback` and sends Muse / Meta AI hosts to the `US` group.

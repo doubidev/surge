@@ -110,7 +110,7 @@
 <h2>What it does</h2>
 <ul class="steps">
   <li><strong>DNS</strong> — real-IP split routing with ControlD + AliDNS DoH, so domestic sites resolve to domestic CDN.</li>
-  <li><strong>Routing</strong> — LAN → ads → Apple → domestic domains → domestic IPs → overseas → US → fallback.</li>
+  <li><strong>Routing</strong> — LAN → ads → Apple → domestic domains → domestic IPs → overseas → Muse → US → fallback.</li>
   <li><strong>Accuracy</strong> — <code>cncidr</code> instead of <code>GEOIP,CN</code> (GeoIP mislabels domestic cloud blocks as MY/SG/HK).</li>
   <li><strong>Verified</strong> — CI checks YAML syntax, Surge sections, FINAL position and node-link leaks on every push.</li>
 </ul>
@@ -123,7 +123,7 @@
   <tbody>
     <tr><td>China-bound</td><td><code>CN-</code> / <code>China</code> / <code>Return</code></td><td><code>CN-Shanghai-01</code></td></tr>
     <tr><td>Overseas</td><td><code>OV-</code> / <code>HK</code> / <code>JP</code> / <code>SG</code> / <code>TW</code></td><td><code>OV-HK-01</code></td></tr>
-    <tr><td>US (Surge only)</td><td><code>US-</code> / <code>United States</code> / <code>USA</code></td><td><code>US-LA-01</code></td></tr>
+    <tr><td>US</td><td><code>US-</code> / <code>United States</code> / <code>USA</code></td><td><code>US-LA-01</code></td></tr>
   </tbody>
 </table>
 

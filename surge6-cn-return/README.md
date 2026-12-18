@@ -35,7 +35,7 @@ If you have seen the Stash config, these points matter. **The two configs cannot
 |---|---|
 | `DIRECT` | LAN, Apple system services, Apple push |
 | `Overseas` | Google, YouTube, Telegram, GitHub, OpenAI (HK/JP/SG/TW nodes) |
-| `US` | US IPs matched by `GEOIP,US` (for OpenAI / US-only services) |
+| `US` | US IPs matched by `GEOIP,US` and the Muse domain rule set (for OpenAI / US-only services) |
 | `CN-Return` | Taobao, JD.com, 12306, WeChat, domestic banks |
 | `Fallback` | Anything unmatched, direct by default |
 
@@ -44,7 +44,7 @@ The fallback is `DIRECT` on purpose: outside mainland China most overseas sites 
 ### Rule order
 
 ```
-LAN -> ad blocking -> Apple system -> domestic domains -> domestic IPs -> overseas proxy domains -> US IPs (GEOIP,US) -> FINAL
+LAN -> ad blocking -> Apple system -> domestic domains -> domestic IPs -> overseas proxy domains -> Muse (US) -> US IPs (GEOIP,US) -> FINAL
 ```
 
 `DOMAIN-SET` comes before IP ranges because a domain match needs no DNS lookup and is faster; only unmatched domains fall through to the `cncidr` IP ranges.
@@ -295,6 +295,7 @@ All rule sets are vendored into this repository under `rules/surge/` and served 
 | Overseas proxy domains | `rules/surge/proxy.txt` | `Loyalsoldier/surge-rules` `proxy.txt` |
 | Apple services | `rules/surge/apple.txt` | `Loyalsoldier/surge-rules` `apple.txt` |
 | Ad blocking | `rules/surge/reject.txt` | `Loyalsoldier/surge-rules` `reject.txt` |
+| Muse (Meta AI) | `rules/surge/muse.txt` | hand-maintained |
 | LAN | Surge built-in `LAN` rule set | — |
 
 Served as `https://doubidev.github.io/surge/rules/surge/<file>`. GitHub Pages has a 600 s cache, so edits made here propagate within minutes; the profile's `#!MANAGED-CONFIG interval=86400` still pulls the config daily.

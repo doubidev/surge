@@ -50,7 +50,7 @@ Policy groups select nodes by regex - a name that does not match means an empty 
 |---|---|---|
 | China-bound | `CN-` / `China` / `Return` | `CN-Shanghai-01` |
 | Overseas | `OV-` / `Overseas` / `HK` / `JP` / `SG` / `TW` | `OV-HK-01` |
-| US (Surge only) | `US-` / `United States` / `USA` | `US-LA-01` |
+| US | `US-` / `United States` / `USA` | `US-LA-01` |
 
 ## Rule sets
 
@@ -63,7 +63,9 @@ The rule sets the configs reference are **vendored in this repo** under `rules/`
 | `rules/surge/direct.txt` | Domestic domains | `Loyalsoldier/surge-rules` `direct.txt` |
 | `rules/surge/cncidr.txt` | China IP ranges | `Loyalsoldier/surge-rules` `cncidr.txt` |
 | `rules/surge/proxy.txt` | Overseas domains | `Loyalsoldier/surge-rules` `proxy.txt` |
+| `rules/surge/muse.txt` | Muse (Meta AI) → US | hand-maintained |
 | `rules/stash/*.txt` | Same lists in Stash text format | `Loyalsoldier/surge-rules` |
+| `rules/stash/muse-domain.txt` | Muse (Meta AI) → US | hand-maintained |
 | `rules/stash/lan-cidr.yaml` | Private addresses | `Loyalsoldier/clash-rules` `lancidr.txt` |
 | `rules/stash/cn-cidr.txt` | China IP ranges | `17mon/china_ip_list` |
 
@@ -73,7 +75,10 @@ The rule sets the configs reference are **vendored in this repo** under `rules/`
 bash scripts/update-rules.sh            # show upstream diff (dry run)
 bash scripts/update-rules.sh --apply    # overwrite rules/ and update the lock
 bash scripts/update-rules.sh --check    # verify rules/ matches the lock (CI)
+bash scripts/update-rules.sh --relock   # re-record hashes after editing a hand-maintained rule set
 ```
+
+`rules/surge/muse.txt` and `rules/stash/muse-domain.txt` are hand-maintained (not fetched from an upstream list); they are still covered by `SOURCES.lock`.
 
 ## Updates
 

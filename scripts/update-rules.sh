@@ -11,6 +11,10 @@
 #   bash scripts/update-rules.sh --apply    # fetch and overwrite rules/
 #   bash scripts/update-rules.sh --check    # verify rules/ is in sync (CI)
 #
+# Hand-maintained files (MANUAL below) are never downloaded, but they are
+# recorded in rules/SOURCES.lock too, so --check catches accidental edits.
+# Use --relock to re-record their hashes after an intentional edit.
+#
 # The --check mode does not need network: it compares the committed files
 # against the recorded sha256 in rules/SOURCES.lock. Use --apply to refresh
 # both the files and the lock.
@@ -38,6 +42,13 @@ MAP=(
 )
 
 MODE="${1:-diff}"
+
+# Files maintained by hand. They are NOT downloaded, but they DO belong in
+# SOURCES.lock so the CI check catches accidental edits.
+MANUAL=(
+  "surge/muse.txt"
+  "stash/muse-domain.txt"
+)
 
 fetch() {
   local url="$1" out="$2"
@@ -86,6 +97,25 @@ PY
     done
     ( cd "$RULES" && find . -type f ! -name SOURCES.lock | sort | xargs sha256sum | sed 's#  \./#  #' ) > "$LOCK"
     echo "wrote $LOCK"
+    ;;
+  --relock)
+    # Re-record the hashes of the hand-maintained files only; the
+    # downloaded files stay as they are.
+    python3 - "$RULES" "$LOCK" "${MANUAL[@]}" <<'PY'
+import sys, hashlib, pathlib
+rules, lock = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+manual = sys.argv[3:]
+lines = [l for l in lock.read_text().splitlines() if l.strip()]
+keep = [l for l in lines if l.split('  ', 1)[1] not in manual]
+for rel in manual:
+    p = rules / rel
+    if not p.exists():
+        sys.exit(f'{rel}: missing, cannot relock')
+    keep.append(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {rel}')
+keep.sort(key=lambda l: l.split('  ', 1)[1])
+lock.write_text('\n'.join(keep) + '\n')
+print(f'relocked {len(manual)} manual files')
+PY
     ;;
   *)
     # dry-run: report what would change

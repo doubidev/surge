@@ -216,7 +216,7 @@ proxy-groups:
       - 'Overseas-Auto'
       - DIRECT
     include-all-proxies: true
-    filter: 'OV-|Overseas|HK|JP|SG|US'
+    filter: 'OV-|Overseas|HK|JP|SG|TW'
     exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     interval: 300
     lazy: true
@@ -225,7 +225,32 @@ proxy-groups:
     type: url-test
     hidden: true
     include-all-proxies: true
-    filter: 'OV-|Overseas|HK|JP|SG|US'
+    filter: 'OV-|Overseas|HK|JP|SG|TW'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    lazy: true
+
+  # ---- US egress (used by US-only rules such as Muse AI) ----
+  # Names must contain US- or "US", e.g. US-LA-01, US-NY-02.
+  - name: 'US'
+    type: select
+    icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/United_States.png
+    proxies:
+      - 'US-Auto'
+      - DIRECT
+    include-all-proxies: true
+    filter: 'US-|United States|USA'
+    exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
+    interval: 300
+    lazy: true
+
+  - name: 'US-Auto'
+    type: url-test
+    hidden: true
+    include-all-proxies: true
+    filter: 'US-|United States|USA'
     exclude-filter: 'Remaining|Expire|Expires|Traffic|Website'
     url: http://www.gstatic.com/generate_204
     interval: 300
@@ -239,6 +264,7 @@ proxy-groups:
     proxies:
       - DIRECT
       - 'Overseas'
+      - 'US'
       - 'CN-Return'
 
 # ---------------------------------------------------------------
@@ -297,6 +323,14 @@ rule-providers:
     path: ./rules/advertising.txt
     interval: 86400
 
+  # Muse (Meta AI): US-only service, goes through the US group
+  muse-domain:
+    behavior: domain
+    format: text
+    url: https://doubidev.github.io/surge/rules/stash/muse-domain.txt
+    path: ./rules/muse-domain.txt
+    interval: 86400
+
 # ---------------------------------------------------------------
 # Routing rules
 # ---------------------------------------------------------------
@@ -307,7 +341,8 @@ rule-providers:
 #   4. domestic IPs -> China-bound
 #   5. overseas proxy domains -> Overseas
 #   6. Apple services -> direct
-#   7. fallback
+#   7. Muse (Meta AI) -> US
+#   8. fallback
 rules:
   # --- 1. LAN and private addresses first, no-resolve ---
   - RULE-SET,lan-cidr,DIRECT,no-resolve
@@ -353,5 +388,8 @@ rules:
   - DOMAIN-SUFFIX,github.com,Overseas
   - DOMAIN-SUFFIX,githubusercontent.com,Overseas
 
-  # --- 7. Fallback: direct by default (overseas networks already reach most sites) ---
+  # --- 7. Muse (Meta AI) -> US ---
+  - RULE-SET,muse-domain,US
+
+  # --- 8. Fallback: direct by default (overseas networks already reach most sites) ---
   - MATCH,Fallback
