@@ -132,7 +132,7 @@ This is the most misunderstood part of `GEOIP`. With `no-resolve`, the rule **on
 | Domain, after only domain rules that all missed | no (no resolution triggered) |
 | Domain, hitting the `FINAL` fallback | no |
 
-In other words, **`GEOIP,US` is an "IP backstop", not a guarantee for all US sites**. What actually decides US sites is the explicit `DOMAIN-SUFFIX` lines in section 6 (and the Muse domain rules). If you want "any US IP goes to the US exit", remove `no-resolve` - at the cost of resolving every domain first (slower first packet, and requests fail outright when DNS fails).
+In other words, **`GEOIP,US` is an "IP backstop", not a guarantee for all US sites**. What actually decides US sites is the explicit allow-list in section 6 (the inline rule set `[Ruleset Overseas]`) and the Muse domain rules. If you want "any US IP goes to the US exit", remove `no-resolve` - at the cost of resolving every domain first (slower first packet, and requests fail outright when DNS fails).
 
 #### Point 2: the default DB's US coverage is incomplete
 

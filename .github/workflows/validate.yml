@@ -55,6 +55,17 @@ jobs:
           if bad:
               sys.exit(f'Rules reference unknown policies: {bad}')
           print(f'surge.conf OK: {len(sections)} sections, {len(rules)} inline rules')
+          # RULE-SET,<name>,... where <name> is neither a URL nor a Surge built-in
+          # rule set must be a [Ruleset <name>] section in this file.
+          builtin_sets = {'LAN', 'SYSTEM', 'LOCAL'}
+          for r in rules:
+              parts = [p.strip() for p in r.split(',')]
+              if parts[0] == 'RULE-SET' and len(parts) > 1 and not parts[1].startswith('http') and parts[1] not in builtin_sets:
+                  if f'Ruleset {parts[1]}' not in sections:
+                      sys.exit(f'RULE-SET,{parts[1]} references a missing [Ruleset {parts[1]}] section')
+                  if not sections[f'Ruleset {parts[1]}']:
+                      sys.exit(f'[Ruleset {parts[1]}] is empty')
+          print('inline rule set references OK')
           PY
 
       - name: Vendored rule sets in sync
