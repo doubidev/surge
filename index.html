@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>surge — Overseas access to mainland China services</title>
-<meta name="description" content="Proxy configs for accessing mainland China services from overseas: Surge 6 and Stash.">
+<meta name="description" content="Surge 6 config for accessing mainland China services from overseas.">
 <style>
   :root{
     --bg:#0b0f14; --panel:#111821; --line:#1e2a38; --text:#dbe6f3; --muted:#8aa0b8;
@@ -70,18 +70,16 @@
 
 <header>
   <h1>surge</h1>
-  <p class="tag">Proxy configs for <strong>accessing mainland China services from overseas</strong> — Surge 6 &amp; Stash.</p>
+  <p class="tag">Proxy config for <strong>accessing mainland China services from overseas</strong> — Surge 6.</p>
   <div class="badges">
     <span class="badge">Surge 6 · iOS / macOS / tvOS</span>
-    <span class="badge">Stash · iOS</span>
     <span class="badge">DNS real-IP split routing</span>
     <a class="badge" href="https://github.com/doubidev/surge">GitHub repo →</a>
   </div>
 </header>
 
 <h2>Use it directly</h2>
-<div class="grid">
-  <div class="card">
+<div class="card">
     <h3>Surge 6</h3>
     <p class="sub">INI 格式 · 支持 <code>#!MANAGED-CONFIG</code> 每日自动更新</p>
     <div class="urlbox">
@@ -90,16 +88,6 @@
     </div>
     <p class="note">Surge → Profiles → Download from URL，粘贴上面的地址。</p>
   </div>
-  <div class="card">
-    <h3>Stash</h3>
-    <p class="sub">YAML 格式 · 需在 App 内手动更新</p>
-    <div class="urlbox">
-      <code id="u-stash">https://doubidev.github.io/surge/stash-cn-return/config.yaml</code>
-      <button class="copy" data-target="u-stash">复制</button>
-    </div>
-    <p class="note">两套配置<strong>不能互换</strong>，按客户端二选一。</p>
-  </div>
-</div>
 
 <p class="note" style="margin-top:14px">
   <strong>GitHub Pages</strong> 域名在部分网络下可能较慢；抓取失败时可换用
@@ -112,12 +100,12 @@
   <li><strong>DNS</strong> — real-IP split routing with ControlD + AliDNS DoH, so domestic sites resolve to domestic CDN.</li>
   <li><strong>Routing</strong> — LAN → ads → Apple → domestic domains → domestic IPs → overseas → Muse → US → fallback.</li>
   <li><strong>Accuracy</strong> — <code>cncidr</code> instead of <code>GEOIP,CN</code> (GeoIP mislabels domestic cloud blocks as MY/SG/HK).</li>
-  <li><strong>Verified</strong> — CI checks YAML syntax, Surge sections, FINAL position and node-link leaks on every push.</li>
+  <li><strong>Verified</strong> — CI checks Surge sections, FINAL position and node-link leaks on every push.</li>
 </ul>
 <p class="note">Domestic streaming (iQiyi / Tencent Video / Bilibili / NetEase Cloud Music) is out of scope — it needs a dedicated unlock node.</p>
 
 <h2>Naming rules</h2>
-<p>Policy groups select nodes by regex; a name that doesn't match means an empty group. Edit nodes in <code>[Proxy]</code> / <code>proxies</code> after importing.</p>
+<p>Policy groups select nodes by regex; a name that doesn't match means an empty group. Edit nodes in <code>[Proxy]</code> after importing.</p>
 <table>
   <thead><tr><th>Group</th><th>Must contain</th><th>Example</th></tr></thead>
   <tbody>
@@ -127,28 +115,15 @@
   </tbody>
 </table>
 
-<h2>Surge vs Stash</h2>
-<table>
-  <thead><tr><th>Dimension</th><th>Stash</th><th>Surge 6</th></tr></thead>
-  <tbody>
-    <tr><td>Format</td><td>YAML</td><td>INI sections</td></tr>
-    <tr><td>Rule sets</td><td><code>rule-providers</code> + <code>RULE-SET</code></td><td><code>DOMAIN-SET</code> / <code>RULE-SET</code></td></tr>
-    <tr><td>Policy groups</td><td><code>proxy-groups</code> array</td><td><code>[Proxy Group]</code></td></tr>
-    <tr><td>Node filter</td><td><code>filter</code> / <code>exclude-filter</code></td><td><code>policy-regex-filter</code></td></tr>
-    <tr><td>Real IP</td><td><code>fake-ip-filter</code></td><td><code>always-real-ip</code> + <code>[Host]</code></td></tr>
-    <tr><td>IP attribution</td><td><code>GEOIP</code></td><td><code>cncidr</code> rule set</td></tr>
-  </tbody>
-</table>
-
 <h2>About nodes</h2>
 <p class="note">
-  All nodes under <code>[Proxy]</code> / <code>proxies</code> are placeholder examples (<code>127.0.0.1</code> / <code>example.com</code>);
+  All nodes under <code>[Proxy]</code> are placeholder examples (<code>example.com</code>);
   no real subscription data is included. Fill in your own nodes, and never commit subscription links.
 </p>
 
 <footer>
   <span>surge · <a href="https://github.com/doubidev/surge">github.com/doubidev/surge</a></span>
-  <span>More detail: <a href="https://github.com/doubidev/surge/tree/main/surge6-cn-return">Surge README</a> · <a href="https://github.com/doubidev/surge/tree/main/stash-cn-return">Stash README</a></span>
+  <span>More detail: <a href="https://github.com/doubidev/surge/tree/main/surge6-cn-return">Surge README</a></span>
 </footer>
 
 </div>

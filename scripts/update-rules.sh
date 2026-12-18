@@ -32,11 +32,6 @@ MAP=(
   "surge/apple.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/apple.txt"
   "surge/direct.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/direct.txt"
   "surge/cncidr.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/cncidr.txt"
-  "stash/cn-domain.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/direct.txt"
-  "stash/apple-domain.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/apple.txt"
-  "stash/advertising.txt|https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/reject.txt"
-  "stash/lan-cidr.yaml|https://raw.githubusercontent.com/Loyalsoldier/clash-rules/release/lancidr.txt"
-  "stash/cn-cidr.txt|https://cdn.jsdelivr.net/gh/17mon/china_ip_list@master/china_ip_list.txt"
 )
 
 MODE="${1:-diff}"
@@ -45,7 +40,6 @@ MODE="${1:-diff}"
 # SOURCES.lock so the CI check catches accidental edits.
 MANUAL=(
   "surge/muse.txt"
-  "stash/muse-domain.txt"
 )
 
 fetch() {

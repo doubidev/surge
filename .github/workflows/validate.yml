@@ -12,10 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stash YAML syntax
-        run: |
-          python3 -c "import yaml,sys; yaml.safe_load(open('stash-cn-return/config.yaml')); print('stash config.yaml OK')"
-
       - name: Surge section structure
         run: |
           python3 - <<'PY'
@@ -71,15 +67,13 @@ jobs:
           root = pathlib.Path('.')
           base = 'https://doubidev.github.io/surge/'
           bad = []
-          for conf, pat in [('surge6-cn-return/surge.conf', r'(?:DOMAIN-SET|RULE-SET)[,:](https://doubidev\.github\.io/surge/[^, =]+)'),
-                            ('stash-cn-return/config.yaml', r'url:\s*(https://doubidev\.github\.io/surge/\S+)')]:
-              text = (root / conf).read_text(encoding='utf-8')
-              for u in re.findall(pat, text):
-                  rel = u[len(base):]
-                  if not (root / rel).is_file():
-                      bad.append((conf, rel))
+          text = (root / 'surge6-cn-return/surge.conf').read_text(encoding='utf-8')
+          for u in re.findall(r'(?:DOMAIN-SET|RULE-SET)[,:](https://doubidev\.github\.io/surge/[^, =]+)', text):
+              rel = u[len(base):]
+              if not (root / rel).is_file():
+                  bad.append(rel)
           if bad:
-              sys.exit(f'config references missing local rule files: {bad}')
+              sys.exit(f'surge.conf references missing local rule files: {bad}')
           print('all referenced rule URLs resolve to files in the repo')
           PY
 
