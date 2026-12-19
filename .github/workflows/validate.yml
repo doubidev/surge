@@ -76,16 +76,20 @@ jobs:
           python3 - <<'PY'
           import re, pathlib, sys
           root = pathlib.Path('.')
-          base = 'https://doubidev.github.io/surge/'
-          bad = []
           text = (root / 'surge6-cn-return/surge.conf').read_text(encoding='utf-8')
-          for u in re.findall(r'(?:DOMAIN-SET|RULE-SET)[,:](https://doubidev\.github\.io/surge/[^, =]+)', text):
-              rel = u[len(base):]
-              if not (root / rel).is_file():
-                  bad.append(rel)
+          # Match every documented mirror prefix, not only GitHub Pages:
+          #   GitHub Pages : https://doubidev.github.io/surge/<path>
+          #   GitHub Raw   : https://raw.githubusercontent.com/doubidev/surge/<ref>/<path>
+          #   jsDelivr     : https://cdn.jsdelivr.net/gh/doubidev/surge@<ref>/<path>
+          # A pinned jsDelivr commit or a Raw branch both appear as the prefix.
+          pat = r'(?:DOMAIN-SET|RULE-SET)[,:]\s*(https://(?:cdn\.jsdelivr\.net/gh/doubidev/surge(@[^/]+)?|doubidev\.github\.io/surge|raw\.githubusercontent\.com/doubidev/surge/[^/]+)/([^, =]+))'
+          urls = re.findall(pat, text)
+          if not urls:
+              sys.exit('no rule URLs found in surge.conf (pattern drift?)')
+          bad = [m[2] for m in urls if not (root / m[2]).is_file()]
           if bad:
               sys.exit(f'surge.conf references missing local rule files: {bad}')
-          print('all referenced rule URLs resolve to files in the repo')
+          print(f'all {len(urls)} referenced rule URLs resolve to files in the repo')
           PY
 
       - name: No real node links
